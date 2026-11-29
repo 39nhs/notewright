@@ -1150,6 +1150,11 @@ def compile(spec, spec_dir=Path("."), auto_fetch=True, part_budget=None):
         e = t["entry"]
         credits.setdefault(e["id"], {"instrument": e.get("name", e["id"]), "license": e.get("license", ""), "credit": e.get("credit", ""),
                                      "source": e.get("source", "")})
+    owed = [c for c in credits.values() if re.search(r"\bBY\b|GPL|\bMIT\b", c["license"] or "")]
+    if owed:
+        warnings.append("credit required when you publish this song: " + "; ".join(
+            f"{c['instrument']} ({c['license']}{', ' + c['credit'] if c['credit'] else ''})" for c in owed) +
+            " (render --credits writes CREDITS.md)")
     meta = {"title": title, "bpm": bpm, "meter": meter, "key": spec.get("key"), "tempo": tempo, "sections": sections, "loop": loop,
             "tracks": [{"name": t["name"], "instrument": t["entry"]["id"], "tags": t["entry"].get("tags", []), "drums": t["drums"],
                         "layer": t["layer"], "notes": t["notes"], "mute": bool(t.get("mute")), "program": t.get("program"),

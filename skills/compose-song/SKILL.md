@@ -109,7 +109,8 @@ Every command prints JSON. Data (instrument downloads, catalog, renderer build) 
 8. **Deliver:** give the user the file paths (WAV, stems, MIDI, MusicXML/PDF, Unity folder), a short description of the
    structure (sections with bar numbers), the plan table and the hook, what was borrowed from the reference (progression, from
    which part, in which bars; groove and sounds), the craft warnings left, the instruments and their licenses (VSCO 2 CE is CC0;
-   built-in synths are generated), and what to listen for. Ask for feedback in musical terms (e.g. "lead too loud in the
+   built-in synths are generated; `render --credits` writes them to `CREDITS.md`, and a CC BY instrument needs its credit line
+   wherever the song is published), and what to listen for. Ask for feedback in musical terms (e.g. "lead too loud in the
    chorus?"), iterate, and carry the reactions into the next song.
 
 ## Output formats

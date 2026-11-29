@@ -22,6 +22,9 @@ def _brief(entry):
     keys = sorted({r["key"] for r in entry.get("regions", [])})
     out = {k: entry.get(k) for k in ("id", "name", "kind", "status", "source", "description") if entry.get(k) is not None}
     out["tags"] = entry.get("tags", [])
+    for k in ("license", "credit"):
+        if entry.get(k):
+            out[k] = entry[k]
     if keys:
         lo, hi = min(r["lo"] for r in entry["regions"]), max(r["hi"] for r in entry["regions"])
         out["range"] = f"{note_name(lo)}-{note_name(hi)} ({lo}-{hi})"
@@ -177,10 +180,10 @@ def cmd_instruments(args):
     elif action == "fetch":
         _print([_brief(catalog.fetch(i, velocity=args.velocity, all_layers=args.all_layers)) for i in args.terms])
     elif action == "scan":
-        found = []
+        found, warnings = [], []
         for folder in args.terms:
-            found += catalog.scan(folder, library=args.name)
-        _print({"added": len(found), "instruments": [_brief(e) for e in found]})
+            found += catalog.scan(folder, library=args.name, warnings=warnings)
+        _print(dict({"added": len(found), "instruments": [_brief(e) for e in found]}, **({"warnings": warnings} if warnings else {})))
     elif action == "add":
         if len(args.terms) != 2:
             raise SystemExit("usage: instruments add <id> <file.wav> --root C4")
@@ -571,6 +574,8 @@ def cmd_render(args):
                                    args.mml_range)
     if args.unity:
         result["files"]["unity"] = str(export.unity_folder(song, meta, out_dir / "unity", slug))
+    if args.credits:
+        result["files"]["credits"] = str(export.write_credits(meta, out_dir / "CREDITS.md"))
     result["files"]["songJson"] = str(song_path)
     result["summary"] = _summary(song, meta)
     result["music"] = musiccheck.check(meta)
@@ -691,6 +696,7 @@ def main(argv=None):
     p.add_argument("--score-only", action="store_true", help="skip audio; write MIDI and MusicXML")
     p.add_argument("--pdf", action="store_true", help="also convert the score to PDF with MuseScore")
     p.add_argument("--unity", action="store_true", help="also write a Unity SongJsonBuilder folder (song.json + Samples + CREDITS)")
+    p.add_argument("--credits", action="store_true", help="also write CREDITS.md: the instruments, their licenses and credit lines")
     p.add_argument("--mml", nargs="+", choices=list(mml.GAMES) + ["all"], help="also write game MML: mabinogi, mabinogi-mobile, lostark or all")
     p.add_argument("--mml-dynamics", choices=mml.DYNAMICS, default="coarse", help="MML volume changes: coarse (default, fewer characters), full, none")
     p.add_argument("--mml-instrument", action="append", metavar="TRACK=NAME", help="game instrument for a track (its range is checked)")
