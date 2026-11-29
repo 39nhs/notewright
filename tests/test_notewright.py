@@ -456,6 +456,22 @@ class Render(unittest.TestCase):
         for a, b in zip(plain["stems"], korean["stems"]):
             self.assertEqual(Path(a["file"]).read_bytes(), Path(b["file"]).read_bytes())
 
+    def test_fractional_tape_stops_render(self):
+        """Master speed lanes whose tape stops have fractional lengths: the tempo ramps they become end exactly where the next starts
+        (they used to overlap by a hair in floating point, and the song failed to compile)."""
+        from notewright import cli
+        import io
+        import contextlib
+        folder = Path(tempfile.mkdtemp())
+        data = tiny_spec(bpm=137, sections=[{"name": "a", "bars": 8, "play": {"lead": "tune"}}],
+                         masterAutomation={"speed": [[0, 1], [5.3, 1], [6.77, 0.05, "step"], [6.78, 1], [17.1, 1, "smooth"],
+                                                     [18.43, 0.05, "step"], [18.44, 1]]})
+        (folder / "s.json").write_text(json.dumps(data))
+        buffer = io.StringIO()
+        with contextlib.redirect_stdout(buffer):
+            code = cli.main(["render", str(folder / "s.json"), "--no-score", "--tail", "0.5"])
+        self.assertEqual(code, 0, buffer.getvalue()[-500:])
+
     def test_analysis_and_tempo(self):
         """The report carries loudness, bands and width; the tempo detector finds a rendered song's tempo."""
         from notewright import cli, engine

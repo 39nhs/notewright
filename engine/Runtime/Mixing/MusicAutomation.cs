@@ -219,7 +219,7 @@ namespace Graze.Presentation.Audio
             foreach (var lane in lanes)
             {
                 if (lane == null) throw new ArgumentException(owner + ": null automation lane.");
-                if (lane.Bypass) continue;
+                if (lane.Bypass || lane.Points == null || lane.Points.Length == 0) continue; // a lane with no points yet plays nothing (it used to stop the whole song compiling)
                 if (master && IsVoice(lane.Target)) throw new ArgumentException($"{owner}: {lane.Target} automation is for tracks only.");
                 if (lane.Target == MusicAutomationTarget.PluginParameter) throw new ArgumentException(owner + ": plugin parameter automation belongs to the plugin mod target, not the song.");
                 if (compiled.Exists(c => c.Target == lane.Target)) throw new ArgumentException($"{owner}: more than one enabled {lane.Target} automation lane.");

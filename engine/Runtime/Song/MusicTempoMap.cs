@@ -114,11 +114,13 @@ namespace Graze.Presentation.Audio
                 double h = (c - a) / n;
                 for (int k = 0; k < n; k++)
                 {
-                    double x0 = a + k * h, start = Effective(x0 + 1e-9), end = Effective(x0 + h - 1e-9), ramp = h;
+                    // Each ramp ends exactly where the next starts (x1 − x0, not h): a + k·h + h can land a hair past a + (k+1)·h in floating point,
+                    // and the map rejects that as overlapping ramps.
+                    double x0 = a + k * h, x1 = k == n - 1 ? c : a + (k + 1) * h, start = Effective(x0 + 1e-9), end = Effective(x1 - 1e-9), ramp = x1 - x0;
                     if (k == 0 && Math.Abs(start - current) > 1e-9 && a > 0)
                     {
                         result.Add(new MusicTempoChange { Beat = x0, Bpm = start }); // a jump at the stretch start, then the ramp just after it
-                        x0 += 1e-7; ramp -= 1e-7;
+                        x0 += 1e-7; ramp = x1 - x0;
                     }
                     result.Add(new MusicTempoChange { Beat = x0, Bpm = end, RampBeats = ramp });
                     current = end;
