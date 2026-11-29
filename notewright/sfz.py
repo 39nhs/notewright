@@ -1,4 +1,4 @@
-"""SFZ subset reader: <control>/<global>/<master>/<group>/<region> with sample, key/lokey/hikey/pitch_keycenter (numbers or
+"""SFZ subset reader (with ARIA's #define and #include): <control>/<global>/<master>/<group>/<region> with sample, key/lokey/hikey/pitch_keycenter (numbers or
 note names), lovel/hivel, volume, tune, transpose, ampeg_attack/release, default_path, seq_length/seq_position,
 sw_* key switches (only the default articulation is kept), trigger (release triggers are skipped), controller-triggered
 regions (on_locc/on_hicc, lokey=-1: pedal noises, skipped) and loop_mode=one_shot (the
@@ -42,11 +42,53 @@ def _cc_triggered(r):
     return any(str(r.get(k, "")).strip() == "-1" for k in ("key", "lokey", "hikey"))
 
 
+DEFINE = re.compile(r"^\s*#define\s+(\$\w+)\s+(.*?)\s*$")
+INCLUDE = re.compile(r'^\s*#include\s+"([^"]+)"\s*$')
+
+
+def _substitute(line, defines):
+    for name in sorted(defines, key=len, reverse=True):      # $EXTRA before $EXT
+        line = line.replace(name, defines[name])
+    return line
+
+
+def _expand(path, root, defines, chain, included):
+    """The SFZ text with ARIA's preprocessor applied: #define $NAME value replaces $NAME in the lines after it (a later #define
+    redefines it), #include "file" inserts that file (relative to the including file, else to the main file's folder)."""
+    lines = []
+    for line in _strip_comments(path.read_text(encoding="utf-8", errors="replace")).splitlines():
+        m = DEFINE.match(line)
+        if m:
+            defines[m.group(1)] = _substitute(m.group(2), defines)
+            continue
+        m = INCLUDE.match(line)
+        if m:
+            name = _substitute(m.group(1), defines).replace("\\", "/")
+            target = next((c for c in (path.parent / name, root / name) if c.is_file()), None)
+            if target is None:
+                raise ValueError(f"{path.name}: #include \"{name}\" not found")
+            target = target.resolve()
+            if target in chain:
+                raise ValueError(f"{path.name}: circular #include of {target.name}")
+            included.add(target)
+            lines.append(_expand(target, root, defines, chain | {target}, included))
+            continue
+        lines.append(_substitute(line, defines))
+    return "\n".join(lines)
+
+
+def includes(path):
+    """The files an SFZ pulls in with #include (resolved paths): they are parts of that instrument, not instruments of their own."""
+    path, found = Path(path).resolve(), set()
+    _expand(path, path.parent, {}, {path}, found)
+    return found
+
+
 def parse(path, skipped=None):
     """Playable regions of an SFZ. skipped (a dict) counts what was left out ('release' triggers, 'controller' regions) and lists
     their 'samples' as written."""
     path = Path(path)
-    text = _strip_comments(path.read_text(encoding="utf-8", errors="replace"))
+    text = _expand(path.resolve(), path.resolve().parent, {}, {path.resolve()}, set())
     control, scopes, regions = {}, {"global": {}, "master": {}, "group": {}}, []
     pieces = HEADER.split(text)
     for i in range(1, len(pieces), 2):

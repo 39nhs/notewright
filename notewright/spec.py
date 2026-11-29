@@ -1019,6 +1019,9 @@ def compile(spec, spec_dir=Path("."), auto_fetch=True, part_budget=None):
             raise SpecError(f"track '{t['name']}': the built-in synth, VST3 plugins and audio-only tracks need playbackVersion 3")
         if t.get("plugin") and kind(t) != "plugin":
             raise SpecError(f"track '{t['name']}': 'plugin' settings need a VST3 instrument ({{\"vst3\": name}} in 'instruments')")
+        if t["entry"].get("layers") == "all" and (kind(t) != "zones" or t["drums"]):
+            warnings.append(f"track '{t['name']}': \"layers\": \"all\" needs a playback V3 sampled melodic track (zones); it plays one "
+                            "layer here")
 
     def groups_of(name, splits, warn):
         t = tracks[name]
@@ -1071,8 +1074,14 @@ def compile(spec, spec_dir=Path("."), auto_fetch=True, part_budget=None):
                 sample = region["sample"]
             elif k == "zones":
                 label, gain = name, base_gain
-                zones = [{"sample": r["sample"], "root": int(r["key"]), "low": int(r["lo"]), "high": int(r["hi"]),
-                          "gainDb": round(max(-24.0, min(24.0, float(r.get("volume", 0)))), 3)} for r, _ in region]
+                used = [r for r, _ in region]
+                layered = t["entry"].get("layers") == "all" and not t["drums"]
+                if layered:              # every velocity layer of the key zones the notes use: soft notes play the soft recordings
+                    spans = {(r["lo"], r["hi"]) for r in used}
+                    used = [r for r in catalog.choose_regions(t["entry"], layers=True) if (r["lo"], r["hi"]) in spans]
+                zones = [dict({"sample": r["sample"], "root": int(r["key"]), "low": int(r["lo"]), "high": int(r["hi"]),
+                               "gainDb": round(max(-24.0, min(24.0, float(r.get("volume", 0)))), 3)},
+                              **({"minVelocity": round(int(r.get("lovel", 0)) / 127, 4)} if layered else {})) for r in used]
                 part = {"name": label, "root": zones[0]["root"], "zones": zones}
                 sample = zones[0]["sample"]
                 notes = sorted(notes)

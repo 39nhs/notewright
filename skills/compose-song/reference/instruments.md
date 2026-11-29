@@ -32,7 +32,13 @@ Versilian Studios"). 67 instruments: string sections (violin, viola, cello, cont
 spiccato), solo violin, woodwinds (flute, piccolo, oboe, clarinet, bassoon), brass (french horn, trumpet, trombone, tuba, with
 mutes), harp, upright pianos, organ, glockenspiel, marimba, xylophone, tubular bells, timpani, orchestral percussion kit.
 Downloads are per sample from a pinned commit, one velocity layer (default 100) and the first round robin, so an instrument
-is typically 1–30 MB. `--all-layers` downloads everything but the engine still plays one layer per song.
+is typically 1–30 MB. `--all-layers` downloads every layer and round robin.
+
+**Velocity layers.** By default a song plays one layer of a sampled instrument (`velocity` picks which, default 100): a note's
+velocity changes only its level, not its tone, so a soft note on a loud layer sounds like a loud note turned down (a piano turns
+"brittle"). `{"use": "<id>", "layers": "all"}` (playback V3, melodic tracks) makes every velocity layer of the key zones the
+song uses a zone of its own: soft notes play the soft recordings, loud ones the loud. Registry instruments then download all
+their layers once. The first round robin of each layer is used. Without `layers` a song renders exactly as before.
 
 **Free sample instruments in the registry** (`instruments fetch <id>` or the id in a spec: downloaded once as an archive,
 checked against a pinned SHA-256 and unpacked into `~/.notewright/libraries/`; `.7z` archives need 7-Zip on the PATH or
@@ -50,8 +56,10 @@ checked against a pinned SHA-256 and unpacked into `~/.notewright/libraries/`; `
 | `rockorgan:organ` | tonewheel organ (setBfree emulation) | CC0 | 13 MB (freepats.zenvoid.org) |
 
 **The user's computer** (`local:`):
-- **SFZ** instruments (any `.sfz` with WAV samples): key ranges, root keys, velocity layers, volume, envelopes and default
-  key switch are read. FLAC/OGG samples are not supported: convert to WAV.
+- **SFZ** instruments (`.sfz` with WAV, FLAC or OGG samples): key ranges, root keys, velocity layers, volume, envelopes and default
+  key switch are read, with ARIA's `#define $VAR value` and `#include "file"` (files an SFZ includes are parts of it, not
+  instruments of their own). FLAC and OGG samples are converted once to WAV in `~/.notewright/converted/` (the originals are not
+  touched); this needs the `soundfile` Python package or ffmpeg, and `scan` says so when neither is there.
 - **Note-named WAV sets**: files whose names contain a note (`Piano_C4_mf.wav`, `strings-A#2.wav`, `A0v1.wav`, `C4v16.wav`)
   become one multi-sample instrument per folder; velocity words (`pp`…`ff`, `v1`…, the number after the note in `C4v16`) become
   layers.

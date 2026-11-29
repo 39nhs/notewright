@@ -1226,8 +1226,7 @@ class FoundByBandSongs(unittest.TestCase):
         (lost / "Lost.sfz").write_text("<region> sample=gone/C4.wav key=60\n<region> sample=gone/D4.ogg key=62\n")
         warnings = []
         self.assertEqual(catalog.scan(lost, library="lost", warnings=warnings), [])
-        self.assertTrue(any("0 of 1 samples found" in w for w in warnings), warnings)
-        self.assertTrue(any("1 OGG samples skipped" in w for w in warnings), warnings)
+        self.assertTrue(any("0 of 2 samples found" in w for w in warnings), warnings)      # an OGG counts too (it is converted)
 
     def test_licenses_and_credits(self):
         from notewright import catalog as c
@@ -1342,6 +1341,78 @@ class FoundByBandSongs(unittest.TestCase):
         data = tiny_spec(patterns={"tune": {"melody": "C5:4"}},
                          sections=[{"name": "a", "bars": 2, "play": {"lead": "tune", "drums": {"groove": "dembow", "fill": 0}}}])
         self.assertTrue(spec.compile(data)[1]["tracks"][1]["notes"])
+
+    def test_sfz_define_and_include(self):
+        """ARIA SFZs: #define variables (redefined later), #include files (relative paths), a circular #include refused, and the
+        included pieces not registered as instruments of their own."""
+        from notewright import sfz as sfzmod
+        root = Path(tempfile.mkdtemp()) / "ep"
+        (root / "Samples").mkdir(parents=True)
+        (root / "parts").mkdir()
+        for n in ("c4", "c5", "c6"):
+            tone(root / "Samples" / f"{n}.wav")
+        (root / "parts" / "map.sfzh").write_text("<region> key=60 sample=c4.$EXT\n#define $EXT wav\n<region> key=72 sample=c5.$EXT\n")
+        (root / "parts" / "high.sfz").write_text("<region> key=84 sample=c6.$EXT\n")
+        (root / "EP.sfz").write_text('#define $EXT nope\n<control> default_path=Samples/\n#define $EXT wav\n'
+                                     '#include "parts/map.sfzh"\n#include "parts/high.sfz"\n')
+        regions = sfzmod.parse(root / "EP.sfz")
+        self.assertEqual([(r["key"], Path(r["sample"]).name) for r in regions], [(60, "c4.wav"), (72, "c5.wav"), (84, "c6.wav")])
+        self.assertTrue(all(Path(r["sample"]).exists() for r in regions))
+        found = catalog.scan(root, library="ep")
+        self.assertEqual([e["id"] for e in found], ["local:ep/ep"])              # parts/high.sfz is a piece of EP.sfz
+        (root / "parts" / "loop.sfz").write_text('#include "../Loop.sfz"\n')
+        (root / "Loop.sfz").write_text('#include "parts/loop.sfz"\n')
+        with self.assertRaises(ValueError) as error:
+            sfzmod.parse(root / "Loop.sfz")
+        self.assertIn("circular", str(error.exception))
+
+    def test_flac_and_ogg_samples_are_converted(self):
+        from unittest import mock
+        root = Path(tempfile.mkdtemp()) / "flac"
+        root.mkdir()
+        (root / "Keys.sfz").write_text("<region> sample=a.flac key=60\n<region> sample=b.wav key=72\n")
+        tone(root / "b.wav")
+        (root / "a.flac").write_bytes(b"fLaC")                                    # a stand-in: the decoder is mocked
+        made = []
+
+        def fake(source, quiet=True):
+            target = Path(HOME) / "converted" / "t" / (Path(source).stem + ".wav")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            tone(target)
+            made.append(source)
+            return target
+        warnings = []
+        with mock.patch.object(catalog, "_as_wav", fake):
+            entry = catalog.scan(root, library="flac", warnings=warnings)[0]
+        self.assertEqual(sorted(Path(r["sample"]).name for r in entry["regions"]), ["a.wav", "b.wav"])
+        self.assertTrue(any("1 FLAC/OGG samples converted" in w for w in warnings), warnings)
+        warnings = []
+        with mock.patch.object(catalog, "_as_wav", lambda source, quiet=True: None):    # no decoder
+            entry = catalog.scan(root, library="flac2", warnings=warnings)[0]
+        self.assertEqual([Path(r["sample"]).name for r in entry["regions"]], ["b.wav"])
+        self.assertTrue(any("pip install soundfile" in w for w in warnings), warnings)
+
+    def test_every_velocity_layer(self):
+        """"layers": "all": every velocity layer of the zones a track uses becomes a V3 zone with its minVelocity, so a soft note plays
+        the soft recording; without it the song compiles exactly as before."""
+        root = Path(tempfile.mkdtemp()) / "layered"
+        root.mkdir()
+        for n in ("C4v1", "C4v8", "C4v16", "C5v1", "C5v8", "C5v16"):
+            tone(root / f"{n}.wav")
+        entry = catalog.scan(root, library="layered")[0]
+        base = tiny_spec(instruments={"lead": entry["id"], "drums": "synth:drum-kit"},
+                         patterns={"tune": {"melody": "C4:1@0.2 C4:1@0.9 C5:2@0.5"}},
+                         sections=[{"name": "a", "bars": 1, "play": {"lead": "tune"}}])
+        one = spec.compile(base)[0]["parts"][0]["zones"]
+        self.assertEqual(len(one), 2)
+        self.assertTrue(all("minVelocity" not in z for z in one))
+        layered = spec.compile(dict(base, instruments={"lead": {"use": entry["id"], "layers": "all"}, "drums": "synth:drum-kit"}))[0]
+        zones = layered["parts"][0]["zones"]
+        self.assertEqual(len(zones), 6)
+        self.assertEqual(sorted({z["minVelocity"] for z in zones}), [0.0, 0.3307, 0.6614])
+        self.assertEqual({Path(z["sample"]).stem for z in zones if z["minVelocity"] == 0}, {"C4v1", "C5v1"})
+        with self.assertRaises(spec.SpecError):
+            spec.compile(dict(base, instruments={"lead": {"use": entry["id"], "layers": "some"}, "drums": "synth:drum-kit"}))
 
     def test_a_track_limiter_is_flagged(self):
         data = tiny_spec(tracks={"lead": {"instrument": "lead", "effects": {"Limiter": True, "LimiterCeilingDb": -3}},
