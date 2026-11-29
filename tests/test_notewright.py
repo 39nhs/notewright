@@ -1295,6 +1295,38 @@ class FoundByBandSongs(unittest.TestCase):
                 self.assertTrue(library["license"] and library["credit"], library_id)
         self.assertTrue(all(e["library"] in reg["libraries"] for e in reg["instruments"]))
 
+    def test_walking_bass_never_clashes_with_its_own_root(self):
+        from notewright import compose, theory
+        steps = [(theory.Chord.parse_name("Cmaj7"), 0, 4), (theory.Chord.parse_name("Cmaj7"), 4, 4), (theory.Chord.parse_name("G7"), 8, 4)]
+        notes = compose.bass(steps, "walking", 40, "xxxx", 1.0)
+        last = {n[0]: n[2] for n in notes}
+        self.assertEqual(last[3] % 12, 11)            # into the same root: up from the seventh (B), not C# against Cmaj7
+        self.assertEqual(last[11] % 12, 1)            # G7 leads back to the first chord: C# into C (it used to sound G# over G7)
+        self.assertNotIn(1, {last[b] % 12 for b in (0, 1, 2, 3)})
+        vamp = compose.bass([(theory.Chord.parse_name("Dm"), 0, 4)] * 2, "walking", 40, "xxxx", 1.0)
+        self.assertEqual(vamp[3][2] % 12, 9)          # a triad: from its fifth below
+
+    def test_fifteen_grooves(self):
+        from notewright import compose
+        four = [(0.0, 4.0, 4, 4, None)]
+        seven = [(0.0, 3.5, 7, 8, None)]
+        for style in compose.GROOVES:
+            for bars in (four, seven, [(0.0, 4.0, 2, 2, None)]):
+                self.assertTrue(compose.drums(style, bars * 2, 0), (style, bars))
+        keys = lambda style, bars=four: {n[2] for n in compose.drums(style, bars, 0)}
+        self.assertIn(51, keys("jazz"))                               # the ride
+        self.assertFalse({42, 46} & keys("twoBeat"))                  # no hats
+        reggae = compose.drums("reggae", four, 0)
+        self.assertEqual({n[0] for n in reggae if n[2] == 36}, {2.0})  # one drop
+        trap = [n[0] for n in compose.drums("trap", four, 0) if n[2] == 42 and n[0] >= 3]
+        self.assertEqual(trap, [3.0, 3.125, 3.25, 3.375, 3.5, 3.625, 3.75, 3.875])
+        # cut time plays the 4/4 groove over its four beats; a written grouping still groups
+        self.assertEqual(compose.drums("rock", [(0.0, 4.0, 2, 2, None)], 0), compose.drums("rock", four, 0))
+        self.assertNotEqual(compose.drums("rock", [(0.0, 4.0, 2, 2, [1, 1])], 0), compose.drums("rock", four, 0))
+        data = tiny_spec(patterns={"tune": {"melody": "C5:4"}},
+                         sections=[{"name": "a", "bars": 2, "play": {"lead": "tune", "drums": {"groove": "dembow", "fill": 0}}}])
+        self.assertTrue(spec.compile(data)[1]["tracks"][1]["notes"])
+
     def test_a_track_limiter_is_flagged(self):
         data = tiny_spec(tracks={"lead": {"instrument": "lead", "effects": {"Limiter": True, "LimiterCeilingDb": -3}},
                                  "drums": {"instrument": "drums"}},

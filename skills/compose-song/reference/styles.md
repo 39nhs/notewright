@@ -125,7 +125,7 @@ Rotation groups (pick a different one each time):
 | Harmony | chord names (`Fmaj7 Em7b5 A7 Dm9 Gsus4 C/E Bb5`) or numerals (`ii7 V7 Imaj7`, `i bVII bVI`), `:n` slots and `per` for the harmonic rhythm, `voices` and `range` for the voicing |
 | Bass | `"as": "bass"`, `style` root / rootFifth / octave / walking, `rhythm`, `register` |
 | Arpeggio | `"as": "arp"`, `order` up / down / upDown / downUp / random / asVoiced, `rate`, `octaves`, `gate` |
-| Drums | `groove` rock / fourOnFloor / halfTime / breakbeat / metal / shuffle (`fill`, `variation`, `seed`; odd meters follow the grouping), or any style as a drum grid ([composition.md](composition.md#drum-grids-step-025--16ths-16-characters-per-44-bar)) |
+| Drums | `groove` rock / fourOnFloor / halfTime / breakbeat / metal / shuffle / jazz / latin / trap / reggae / funk / punk / dembow / boomBap / twoBeat (`fill`, `variation`, `seed`; odd meters follow the grouping), or any style as a drum grid ([composition.md](composition.md#drum-grids-step-025--16ths-16-characters-per-44-bar)) |
 | Feel | `swing` 0-0.75 with `swingGrid`, `ignoreSwing` per track, note offsets (laid-back or pushed), velocities |
 | Sounds | `synth:*` (sub-bass, saw-bass, saw-lead, square-lead, pad, epiano, organ, bell, pluck, piano-synth, drum-kit), 19 `synthPreset`s (FM e-piano, Jazz organ, Brass, Acid bass, Wavetable pad …), your own `synth` settings, VSCO 2 CE orchestra, the user's samples, VST3 on Windows |
 | Effects | drive modes, amp and cabinet IR, EQ, chorus, echo, reverb, crusher, gate, stutter, sidechain, LFOs and automation |
@@ -141,9 +141,9 @@ the style (work around it as noted).
 | Card | Tempo · meter | Key · harmony | Rhythm · feel | Sounds · effects | Mix | Template · gap |
 |---|---|---|---|---|---|---|
 | **A. City pop** | 96-104, 4/4 | Bb or Eb major / lydian; maj7, m7, 9th chords two beats each | rock groove plus a 16th-hat grid, `octave` bass, no swing | FM e-piano, Brass, pluck with chorus, reverb bus | -14 | — · no slap bass (FM bass) |
-| **B. Bossa nova** | 130-140 (two-beat feel), 4/4 | F or D major; ii–V chains, m7b5 | 2-bar clave grid on the rim, `rootFifth` bass on 1 and 3 | pluck comping, FM e-piano, soft lead | -16 | `bossa` · no nylon-guitar sample (pluck) |
-| **C. Jazz waltz** | 150-180, 3/4 | numerals ii–V–I with two `keys` changes | swing 0.33 on eighths, `walking` bass, jazz-ride grid | Jazz organ perc, FM e-piano | -15 | — · no ride groove (grid) |
-| **D. Trap** | 140 half-time, 4/4 | E phrygian or minor, almost no chords | halfTime groove plus hat rolls at `step` 1/6 | sub-bass with `glide` (808-like), Pluck, sidechain duck | -12 | — · no 808 preset |
+| **B. Bossa nova** | 130-140 (two-beat feel), 4/4 | F or D major; ii–V chains, m7b5 | `latin` groove (bossa kick, rim clave) or a 2-bar clave grid, `rootFifth` bass on 1 and 3 | pluck comping, FM e-piano, soft lead | -16 | `bossa` · no nylon-guitar sample (pluck) |
+| **C. Jazz waltz** | 150-180, 3/4 | numerals ii–V–I with two `keys` changes | swing 0.33 on eighths, `walking` bass, `jazz` groove (ride, feathered kick) | Jazz organ perc, FM e-piano | -15 | — |
+| **D. Trap** | 140 half-time, 4/4 | E phrygian or minor, almost no chords | `trap` groove (32nd hat roll on the last beat) plus your own rolls at `step` 1/6 | sub-bass with `glide` (808-like), Pluck, sidechain duck | -12 | — · no 808 preset |
 | **E. Drum & bass** | 172-176, 4/4 | D dorian, a two-chord loop | breakbeat groove, stutter automation | Acid bass, Wavetable pad, crusher | -11 | — |
 | **F. Ambient** | 56-70, tempo ramp | lydian, a chord every 8-16 beats, sus and slash chords | no drums, random arpeggio at a rate against the bar | Wavetable pad, Bell keys, long echo and reverb, pink-noise region | -18 | `ambient` |
 | **G. Progressive 7/8** | 120-140, 7/8 (2+2+3) ↔ 4/4 | minor, key change up a semitone | groove follows the grouping, polymeter riff | Saw lead with drive and amp | -14 | `mathrock` |
@@ -152,7 +152,7 @@ the style (work around it as noted).
 | **J. Chiptune boss** | 180-200, 4/4 ↔ 3/4 | harmonic minor, fast arpeggios | fourOnFloor, arp upDown at 1/16 | square-lead, `CrushBits` 4-6, noise snare | -12 | — · no pulse-width lead (square) |
 | **K. Orchestral** | 70-90, 4/4 → 3/4 | minor → relative major, four-voice voicing | timpani and toms, crescendo automation | VSCO 2 CE strings, brass, harp, timpani; large reverb | -16 | `orchestral` |
 | **L. Metal** | 160-200, 4/4 | phrygian; power chords (`E5 F5`) | metal groove, double kick | saw-lead doubled, `DriveMode` Hard or Fuzz, amp and cabinet | -12 | — |
-| **M. Reggae one-drop** | 70-80, 4/4 | major; I–IV–V with long bars | one-drop grid (kick and snare on 3), off-beat skank chords (`rhythm` `.x.x`, `step` 0.5), melodic bass with rests | Jazz organ bubble, pluck skank, echo on the snare | -14 | — · no reggae groove (grid) |
+| **M. Reggae one-drop** | 70-80, 4/4 | major; I–IV–V with long bars | `reggae` one-drop groove (kick and snare on 3), off-beat skank chords (`rhythm` `.x.x`, `step` 0.5), melodic bass with rests | Jazz organ bubble, pluck skank, echo on the snare | -14 | — |
 | **N. Neo-soul / lo-fi** | 70-90, 4/4 | Dm9 G9 Cmaj7, extended chords | swing 0.15-0.25 on 16ths, laid-back snare offsets | FM e-piano, crusher, low-pass on the drums | -14 | — |
 | **O. Synth-pop** | 100-112, 4/4 | minor; i–VI–III–VII | rock or fourOnFloor | epiano, pad, sub-bass, square lead | -14 | `pop` · the pull everyone falls into: only when the brief is synth-pop |
 
@@ -162,8 +162,9 @@ Game covers and arrangements of an existing piece follow its source, not these c
 
 What the plugin cannot do for some styles yet:
 
-- **Grooves:** only rock, fourOnFloor, halfTime, breakbeat, metal and shuffle generate. Latin (bossa, samba), jazz ride, reggae
-  one-drop and trap rolls are drum grids ([composition.md](composition.md#drum-grids-step-025--16ths-16-characters-per-44-bar)).
+- **Grooves:** 15 generate (rock, fourOnFloor, halfTime, breakbeat, metal, shuffle, jazz, latin, trap, reggae, funk, punk,
+  dembow, boomBap, twoBeat). Samba, salsa, drill and blast beats are drum grids
+  ([composition.md](composition.md#drum-grids-step-025--16ths-16-characters-per-44-bar)).
 - **Sounds:** no built-in nylon or acoustic guitar, slap bass, 808, pulse-width chip lead, fiddle or accordion. Use pluck,
   FM bass, sub-bass with glide, square-lead, saw-lead with vibrato and organ, or the user's samples (`instruments scan`);
   VSCO 2 CE covers the orchestra.
