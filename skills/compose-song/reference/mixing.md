@@ -48,6 +48,9 @@ For orchestral music: melody instrument loudest, strings pad -4 to -8, harp/arpe
 - **Clarity:** keep one instrument per register at a time; `HighPassHz` 100–250 on pads/keys clears the low end for bass and kick;
   `Eq` (3-band) or `Color.EqBands` (parametric) to cut mud (250–400 Hz) or harshness (2–5 kHz); duck bass or pads under the kick
   with a compressor whose `SidechainTrack` is the kick track (or a `follower` modulator on volume).
+- **Quiet and solo material** (solo piano, ballads, ambient): start at `targetLufs` -20 to -21. Pushing such a mix to -17 or
+  louder makes the limiter lean on it by 8-10 dB (`render.limiterInputDb`; `advice` warns above 6 dB): attacks are squashed and
+  a piano turns brittle while sounding no brighter. A solo piano often wants about -3 dB around 2.8 kHz (`Eq`, `EqMidHz` 2800).
 - **Glue/loudness:** master `Compressor: true, ThresholdDb -14…-18, Ratio 2–4, AttackMs 10–30, ReleaseMs 100–250`; then either
   `--normalize -1` or a loudness target: `"targetLufs": -14` (streaming pop) / -16…-20 (orchestral, ambient), which drives the
   master `Limiter` (report: `lufs`, `limiterInputDb`).

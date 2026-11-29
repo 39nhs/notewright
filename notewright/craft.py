@@ -19,7 +19,7 @@ SUNG_NAMES = r"vox|vocal|voice|sing|topline|보컬|노래"   # a lead named like
 # checks about singing (breath, held syllables, speech rhythm): only info for an instrumental lead
 SINGING = {"melody-no-push", "melody-short-lines", "melody-same-start", "melody-contour-loop", "melody-no-long-note",
            "melody-verse-chorus-rhythm"}
-DOMINANTS = {"7", "9", "7b9", "7sus4"}
+DOMINANTS = {"7", "9", "7b9", "7sus4", "9sus4", "11", "13", "7#9", "7#11"}
 DEGREES = {0: 1, 2: 2, 4: 3, 5: 4, 7: 5, 9: 6, 11: 7}
 CLICHES = {"1-2-5": [(1, 2, 5)], "4-3": [(4, 3)], "3-2": [(3, 2)], "4-5-3-6": [(4, 5, 3, 6)],
            "1-5-6-4": [(1, 5, 6, 4), (5, 6, 4, 1), (6, 4, 1, 5), (4, 1, 5, 6)],

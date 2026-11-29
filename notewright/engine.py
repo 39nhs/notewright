@@ -167,7 +167,7 @@ def build(force=False, rt=None) -> Path:
     compiler = rt.get("compiler") or rt["run"] + [str(_roslyn())]
     command = compiler + ["-nologo", "-optimize+", "-langversion:9", NOWARN, "-noconfig", "-nostdlib"] + \
         [f"-r:{ref}" for ref in rt["refs"]] + [f"-out:{exe}"] + [str(s) for s in sources]
-    result = subprocess.run(command, capture_output=True, text=True)
+    result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if result.returncode != 0 or not exe.exists():
         raise EngineError("renderer build failed:\n" + (result.stdout + result.stderr)[-4000:])
     if rt["kind"] == "dotnet":
@@ -192,10 +192,10 @@ def render(song_json: Path, out_wav: Path, *, rate=48000, bits=16, start_beat=No
     if stems_dir is not None:
         command += ["--stems", str(stems_dir), "--jobs", str(max(1, jobs))]
     command += _vst3_options()
-    result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8")
-    lines = [l for l in result.stdout.splitlines() if l.startswith("{")]
+    result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    lines = [l for l in (result.stdout or "").splitlines() if l.startswith("{")]
     if not lines:
-        raise EngineError("renderer produced no report:\n" + (result.stdout + result.stderr)[-4000:])
+        raise EngineError("renderer produced no report:\n" + ((result.stdout or "") + (result.stderr or ""))[-4000:])
     report = json.loads(lines[-1])
     if not report.get("ok"):
         raise EngineError(report.get("error", "render failed"))
@@ -217,10 +217,11 @@ def _command(args, rt=None) -> dict:
     """Runs a renderer action (plugins, plugin-info, tempo) and returns its JSON report."""
     rt = rt or runtime()
     exe = build(rt=rt)
-    result = subprocess.run(rt["run"] + [str(exe)] + args + _vst3_options(), capture_output=True, text=True, encoding="utf-8")
-    lines = [l for l in result.stdout.splitlines() if l.startswith("{")]
+    result = subprocess.run(rt["run"] + [str(exe)] + args + _vst3_options(), capture_output=True, text=True, encoding="utf-8",
+                            errors="replace")
+    lines = [l for l in (result.stdout or "").splitlines() if l.startswith("{")]
     if not lines:
-        raise EngineError("renderer produced no report:\n" + (result.stdout + result.stderr)[-4000:])
+        raise EngineError("renderer produced no report:\n" + ((result.stdout or "") + (result.stderr or ""))[-4000:])
     report = json.loads(lines[-1])
     if not report.get("ok"):
         raise EngineError(report.get("error", "plugin command failed"))

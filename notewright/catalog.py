@@ -217,8 +217,7 @@ def fetch(instrument_id, velocity=100, all_layers=False, quiet=False):
     keep = regions if all_layers else _layer(regions, velocity)
     _get_files(entry["library"], folder.resolve(), [Path(r["sample"]).relative_to(folder.resolve()).as_posix() for r in keep],
                label=instrument_id, quiet=quiet)
-    attack = next((r["attack"] for r in keep if r.get("attack") is not None), .005)
-    release = next((r["release"] for r in keep if r.get("release") is not None), .3)
+    attack, release = sfz.envelope(keep)
     installed = {k: entry[k] for k in ("id", "name", "kind", "tags", "description")}
     installed.update(source=entry["library"], license=library["license"], credit=library.get("credit", ""),
                      attack=attack, release=release, regions=[{k: r[k] for k in ("sample", "lo", "hi", "key", "lovel", "hivel", "volume", "seq")} for r in keep])
@@ -296,11 +295,11 @@ def scan(folder, library=None):
         used.update(r["sample"] for r in regions)
         drums = all(r["lo"] == r["hi"] for r in regions) and len({r["lo"] for r in regions}) > 3 and \
             any(k in path.stem.lower() for k in ("drum", "kit", "perc"))
+        attack, release = sfz.envelope(regions, sfz.ONE_SHOT_RELEASE if drums else .3)
         found.append({"id": f"local:{library}/{_slug(path.stem)}", "name": path.stem, "kind": "drums" if drums else "melodic",
                       "source": "local", "path": str(path), "tags": _words(path.stem) + _words(path.parent.name),
                       "description": f"SFZ {path.relative_to(folder)}", "license": "see the library's own license",
-                      "attack": next((r["attack"] for r in regions if r.get("attack") is not None), .005),
-                      "release": next((r["release"] for r in regions if r.get("release") is not None), .3),
+                      "attack": attack, "release": release,
                       "regions": [{k: r[k] for k in ("sample", "lo", "hi", "key", "lovel", "hivel", "volume", "seq")} for r in regions]})
     # 2) a graze Instruments~ library (sessions/*.json + samples/)
     if (folder / "sessions").is_dir():
@@ -352,7 +351,7 @@ def scan(folder, library=None):
         if len(kit) >= 2:
             found.append({"id": f"local:{library}/{_slug(parent.name)}-kit", "name": parent.name + " kit", "kind": "drums", "source": "local",
                           "tags": tag_words + ["drums", "kit"], "description": f"drum kit from {parent}", "license": "see the library's own license",
-                          "attack": .001, "release": .1,
+                          "attack": .001, "release": sfz.ONE_SHOT_RELEASE,           # one-shots ring to their end
                           "regions": [{"sample": str(f.resolve()), "lo": k, "hi": k, "key": k, "lovel": 0, "hivel": 127, "volume": 0, "seq": 1}
                                       for k, f in sorted(kit.items())]})
         for f in files:
@@ -412,9 +411,9 @@ def resolve(use, auto_fetch=True):
                 "release": .3, "regions": [{"sample": str(path), "lo": 0, "hi": 127, "key": root, "lovel": 0, "hivel": 127, "volume": 0, "seq": 1}]}
     if ref.startswith("sfz:"):
         regions = sfz.parse(Path(ref[4:]).expanduser())
+        attack, release = sfz.envelope(regions, sfz.ONE_SHOT_RELEASE if kind == "drums" else .3)
         return {"id": ref, "name": Path(ref[4:]).stem, "kind": kind or "melodic", "source": "file", "tags": [], "license": "",
-                "attack": next((r["attack"] for r in regions if r.get("attack") is not None), .005),
-                "release": next((r["release"] for r in regions if r.get("release") is not None), .3), "regions": regions}
+                "attack": attack, "release": release, "regions": regions}
     if ref.startswith("dir:"):
         found = scan(ref[4:], library="dir-" + _slug(Path(ref[4:]).name))
         if not found:
