@@ -39,7 +39,9 @@ is typically 1–30 MB. `--all-layers` downloads everything but the engine still
   key switch are read. FLAC/OGG samples are not supported: convert to WAV.
 - **Note-named WAV sets**: files whose names contain a note (`Piano_C4_mf.wav`, `strings-A#2.wav`) become one multi-sample
   instrument per folder; velocity words (`pp`…`ff`, `v1`…) become layers.
-- **Drum one-shots**: files named like kick/snare/hat/clap/crash/ride/tom/shaker… become a kit on GM keys.
+- **Drum one-shots**: files named like kick/snare/hat/clap/crash/ride/tom/shaker… become a kit on GM keys. One-shot kits (and
+  SFZs with `loop_mode=one_shot` and no `ampeg_release`) get an 8 s release, so a cymbal on a 16th note still rings to its end;
+  a track's `release` overrides it. There are no choke groups: an open hat is not cut by the closed one.
 - Other WAVs become one-shot instruments (root C4; change with `add … --root`).
 - A **graze `Instruments~` library** (sessions/*.json + samples/) from com.graze.music: each recorded instrument with its root key.
 

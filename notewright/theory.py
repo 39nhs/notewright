@@ -32,9 +32,14 @@ CHORDS = {
     # beyond the engine's MusicTheory (generators voice them in full; the song's chord track gets ENGINE_SUFFIX)
     "7sus4": ("7sus4", (0, 5, 7, 10)), "7sus": ("7sus4", (0, 5, 7, 10)), "6": ("6", (0, 4, 7, 9)), "m6": ("m6", (0, 3, 7, 9)),
     "maj9": ("maj9", (0, 4, 7, 11, 14)), "M9": ("maj9", (0, 4, 7, 11, 14)), "7b9": ("7b9", (0, 4, 7, 10, 13)),
+    "9sus4": ("9sus4", (0, 5, 7, 10, 14)), "9sus": ("9sus4", (0, 5, 7, 10, 14)), "7sus2": ("7sus2", (0, 2, 7, 10)),
+    "madd9": ("madd9", (0, 3, 7, 14)), "m(add9)": ("madd9", (0, 3, 7, 14)), "69": ("69", (0, 4, 7, 9, 14)), "6/9": ("69", (0, 4, 7, 9, 14)),
+    "11": ("11", (0, 4, 7, 10, 14, 17)), "13": ("13", (0, 4, 7, 10, 14, 21)), "7#9": ("7#9", (0, 4, 7, 10, 15)),
+    "7#11": ("7#11", (0, 4, 7, 10, 18)),
 }
 # The engine's chord track (metadata, never the sound) knows fewer qualities: the nearest one it reads.
-ENGINE_SUFFIX = {"7sus4": "sus4", "6": "", "m6": "m", "maj9": "maj7", "7b9": "7"}
+ENGINE_SUFFIX = {"7sus4": "sus4", "6": "", "m6": "m", "maj9": "maj7", "7b9": "7", "9sus4": "sus4", "7sus2": "sus2", "madd9": "m",
+                 "69": "add9", "11": "9", "13": "9", "7#9": "7", "7#11": "7"}
 # Krumhansl & Kessler (1982) probe-tone profiles.
 MAJOR_PROFILE = (6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88)
 MINOR_PROFILE = (6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17)

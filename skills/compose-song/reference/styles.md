@@ -200,8 +200,8 @@ Examples in C major are format samples: change the target chord, lengths and key
 | K. Passing diminished | a semitone passing chord | `C C#dim7 Dm7`, `F F#dim7 G7` | when you want a step |
 | L. Key change | the tonal centre moves | `keys`: up a semitone, a minor third up or down, a fourth up, the relative key; enter by the new key's ii–V or a pivot chord | bridge, last chorus |
 
-- Chord names notewright reads: see [spec.md](spec.md) (`m 7 maj7 m7 m7b5 dim dim7 aug sus2 sus4 7sus4 6 m6 add9 9 m9 maj9
-  7b9 5`, slash chords). Numerals: plain numbers are degrees of the song's scale, so in a minor key `III` and `VI` are the key's
+- Chord names notewright reads: see [spec.md](spec.md) (`m 7 maj7 m7 m7b5 dim dim7 aug sus2 sus4 7sus4 9sus4 7sus2 6 m6 69
+  add9 madd9 9 m9 maj9 11 13 7b9 7#9 7#11 5`, slash chords). Numerals: plain numbers are degrees of the song's scale, so in a minor key `III` and `VI` are the key's
   own chords; write names when in doubt. Name lines (H, I, K) are absolute: rewrite them per key.
 
 ### 7.2 Root-motion budget

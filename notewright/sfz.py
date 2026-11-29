@@ -1,6 +1,7 @@
 """SFZ subset reader: <control>/<global>/<master>/<group>/<region> with sample, key/lokey/hikey/pitch_keycenter (numbers or
 note names), lovel/hivel, volume, tune, transpose, ampeg_attack/release, default_path, seq_length/seq_position,
-sw_* key switches (only the default articulation is kept) and trigger (release triggers are skipped)."""
+sw_* key switches (only the default articulation is kept), trigger (release triggers are skipped) and loop_mode=one_shot (the
+sample plays to its end: a long release stands in, since the engine releases notes at their note-off)."""
 import re
 from pathlib import Path
 
@@ -73,5 +74,19 @@ def parse(path):
             "seq": int(float(r.get("seq_position", 1) or 1)),
             "attack": float(r["ampeg_attack"]) if "ampeg_attack" in r else None,
             "release": float(r["ampeg_release"]) if "ampeg_release" in r else None,
+            "oneShot": r.get("loop_mode", "").strip().lower() == "one_shot",
         })
     return result
+
+
+ONE_SHOT_RELEASE = 8.0          # the longest track release: a one-shot (drum, cymbal) rings to its end after a short note
+
+
+def envelope(regions, release=.3):
+    """(attack, release) for an instrument from its regions: the first ampeg_attack / ampeg_release, else 0.005 s and, for a
+    one-shot instrument (loop_mode=one_shot), ONE_SHOT_RELEASE so cymbals and toms are not cut off by short notes."""
+    attack = next((r["attack"] for r in regions if r.get("attack") is not None), .005)
+    explicit = next((r["release"] for r in regions if r.get("release") is not None), None)
+    if explicit is None:
+        explicit = ONE_SHOT_RELEASE if regions and any(r.get("oneShot") for r in regions) else release
+    return attack, explicit

@@ -432,6 +432,30 @@ class Render(unittest.TestCase):
         self.assertTrue((unity.parent / "CREDITS.md").exists())
         self.assertTrue(Path(result["files"]["midi"]).exists() and Path(result["files"]["musicxml"]).exists())
 
+    def test_non_ascii_paths_render_the_same(self):
+        """A spec and output in a folder with Korean characters and spaces render (the report is UTF-8 on every runtime and
+        console code page) and give the same WAV and stems as an ASCII folder."""
+        from notewright import cli
+        import io
+        import contextlib
+        results = []
+        for name in ("plain", "테스트 폴더"):
+            folder = Path(tempfile.mkdtemp()) / name
+            folder.mkdir()
+            spec_path = folder / ("곡.json" if name != "plain" else "song.json")
+            spec_path.write_text(json.dumps(tiny_spec()), encoding="utf-8")
+            buffer = io.StringIO()
+            with contextlib.redirect_stdout(buffer):
+                code = cli.main(["render", str(spec_path), "--stems", "--no-score", "--tail", "0.5"])
+            result = json.loads(buffer.getvalue())
+            self.assertEqual(code, 0, result)
+            self.assertIn(name, Path(result["files"]["wav"]).parts, result["files"]["wav"])   # (Windows may shorten temp paths)
+            results.append(result)
+        plain, korean = results
+        self.assertEqual(Path(plain["files"]["wav"]).read_bytes(), Path(korean["files"]["wav"]).read_bytes())
+        for a, b in zip(plain["stems"], korean["stems"]):
+            self.assertEqual(Path(a["file"]).read_bytes(), Path(b["file"]).read_bytes())
+
     def test_analysis_and_tempo(self):
         """The report carries loudness, bands and width; the tempo detector finds a rendered song's tempo."""
         from notewright import cli, engine
@@ -906,6 +930,10 @@ class Workflow(unittest.TestCase):
                 "bandsPerSecond": [[-22, -30, -40, -60, -70]] * 12}
         low = [t for t in cli._spectrum_advice(report, [kit, bass], {"drums"}) if "mask each other" in t]
         self.assertTrue(low and "SidechainTrack" in low[0] and "for 'bass'" in low[0], low)
+        # a quiet piece pushed hard into the limiter by its loudness target
+        quiet = dict(report, targetLufs=-17, limiterInputDb=9.1, lufs=-17)
+        self.assertTrue(any("limiter pushed 9.1 dB" in t for t in cli._spectrum_advice(quiet, [])))
+        self.assertFalse(any("limiter pushed" in t for t in cli._spectrum_advice(dict(quiet, limiterInputDb=4), [])))
         changes = cli._changes({"outputRmsDb": -18, "advice": ["a"]}, {"outputRmsDb": -16}, [], ["b"])
         self.assertEqual(changes["outputRmsDb"], "-18 → -16 (+2.0)")
         self.assertEqual((changes["adviceResolved"], changes["adviceNew"]), (["a"], ["b"]))
@@ -1104,6 +1132,57 @@ class Runtime(unittest.TestCase):
                 os.environ.pop("NOTEWRIGHT_RUNTIME", None)
             else:
                 os.environ["NOTEWRIGHT_RUNTIME"] = old
+
+
+class FoundByBandSongs(unittest.TestCase):
+    """Problems a 14-track band song with free sample instruments and a solo piano album ran into."""
+
+    def test_the_rest_of_the_jazz_chords(self):
+        from notewright import theory
+        expected = {"F9sus4": [0, 3, 5, 7, 10], "D7sus2": [0, 2, 4, 9], "Amadd9": [0, 4, 9, 11], "C69": [0, 2, 4, 7, 9],
+                    "G11": [0, 2, 5, 7, 9, 11], "G13": [2, 4, 5, 7, 9, 11], "E7#9": [2, 4, 7, 8, 11], "C7#11": [0, 4, 6, 7, 10],
+                    "Bb7sus4/F": [3, 5, 8, 10]}
+        for name, classes in expected.items():
+            self.assertEqual(theory.Chord.parse_name(name).pitch_classes, classes, name)
+        self.assertEqual(theory.Chord.parse_name("Bb7sus4/F").bass, 5)
+        self.assertEqual([theory.engine_chord_name(c) for c in ("F9sus4", "D7sus2", "Amadd9", "C69", "G11", "G13/B", "E7#9", "C7#11")],
+                         ["Fsus4", "Dsus2", "Am", "Cadd9", "G9", "G9/B", "E7", "C7"])
+        data = tiny_spec(sections=[{"name": "a", "bars": 2, "play": {"lead": {"chords": "F7sus4 F7", "voices": 4}}}])
+        song, meta = spec.compile(data)
+        first = sorted({n[2] % 12 for n in meta["tracks"][0]["notes"] if n[0] < 4})
+        second = sorted({n[2] % 12 for n in meta["tracks"][0]["notes"] if 4 <= n[0] < 8})
+        self.assertEqual((first, second), ([0, 3, 5, 10], [0, 3, 5, 9]))            # F Bb C Eb, then F A C Eb
+        self.assertEqual([c["chord"] for c in song["chords"]], ["Fsus4", "F7"])
+
+    def test_one_shot_drums_ring_out(self):
+        folder = Path(tempfile.mkdtemp()) / "kit"
+        (folder / "sfz").mkdir(parents=True)
+        for n in ("kick", "snare", "crash", "tom"):
+            tone(folder / "sfz" / f"{n}.wav")
+        (folder / "sfz" / "MyKit.sfz").write_text("<group> loop_mode=one_shot\n" + "".join(
+            f"<region> sample={n}.wav key={k}\n" for n, k in (("kick", 36), ("snare", 38), ("crash", 49), ("tom", 45))))
+        (folder / "sfz" / "Timed.sfz").write_text("<group> loop_mode=one_shot ampeg_release=1.5\n<region> sample=kick.wav key=36\n")
+        (folder / "wav").mkdir()
+        for n in ("kick", "snare", "hat", "crash"):
+            tone(folder / "wav" / f"{n}.wav")
+        found = {e["id"]: e for e in catalog.scan(folder, library="oneshots")}
+        self.assertEqual(found["local:oneshots/mykit"]["release"], 8.0)        # no ampeg_release: rings to the sample's end
+        self.assertEqual(found["local:oneshots/timed"]["release"], 1.5)        # the SFZ's own value wins
+        kit = next(e for e in found.values() if e["kind"] == "drums" and "wav" in e["id"])
+        self.assertEqual(kit["release"], 8.0)
+        data = tiny_spec(instruments={"lead": "synth:square-lead", "drums": "local:oneshots/mykit"},
+                         tracks={"lead": {"instrument": "lead"}, "drums": {"instrument": "drums", "release": 0.2}})
+        self.assertEqual(spec.compile(data)[0]["parts"][1]["release"], 0.2)    # a track's release still wins
+
+    def test_a_track_limiter_is_flagged(self):
+        data = tiny_spec(tracks={"lead": {"instrument": "lead", "effects": {"Limiter": True, "LimiterCeilingDb": -3}},
+                                 "drums": {"instrument": "drums"}},
+                         buses={"glue": {"effects": {"Limiter": True}}}, master={"Limiter": True})
+        warnings = spec.compile(data)[1]["warnings"]
+        flagged = [w for w in warnings if "limiter on the master only" in w]
+        self.assertEqual(len(flagged), 2, warnings)                         # the track and the bus, not the master
+        self.assertTrue(any(w.startswith("track 'lead'") and "Limiter, LimiterCeilingDb" in w for w in flagged))
+        self.assertFalse(any("limiter on the master only" in w for w in spec.compile(tiny_spec(master={"Limiter": True}))[1]["warnings"]))
 
 
 class Craft(unittest.TestCase):

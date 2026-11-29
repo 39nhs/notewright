@@ -27,15 +27,27 @@ namespace GrazePlugin
                 var report = args[0] == "plugins" ? ListPlugins(o) : args[0] == "plugin-info" ? PluginInfo(o) : args[0] == "tempo" ? Tempo(o) : Render(o);
                 string json = Json.Write(report);
                 if (o.TryGetValue("report", out var path)) File.WriteAllText(path, json);
-                Console.WriteLine(json);
+                Print(json);
                 return 0;
             }
             catch (Exception e)
             {
                 var error = e is System.Reflection.TargetInvocationException t && t.InnerException != null ? t.InnerException : e;
                 if (error is AggregateException a && a.InnerExceptions.Count > 0) error = a.InnerExceptions[0];
-                Console.WriteLine(Json.Write(new Dictionary<string, object> { ["ok"] = false, ["error"] = error.Message, ["type"] = error.GetType().Name }));
+                Print(Json.Write(new Dictionary<string, object> { ["ok"] = false, ["error"] = error.Message, ["type"] = error.GetType().Name }));
                 return 2;
+            }
+        }
+
+        /// <summary>The report as UTF-8 (no BOM) whatever the console's code page: paths in it may hold any characters (a Korean
+        /// Windows console would write them as cp949, which the plugin cannot read as UTF-8). Same bytes on .NET, .NET Framework and Mono.</summary>
+        static void Print(string text)
+        {
+            var bytes = new System.Text.UTF8Encoding(false).GetBytes(text + "\n");
+            using (var stdout = Console.OpenStandardOutput())
+            {
+                stdout.Write(bytes, 0, bytes.Length);
+                stdout.Flush();
             }
         }
 

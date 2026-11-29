@@ -29,6 +29,7 @@ MIXER_V2 = {"Drive", "DriveMode", "DriveDb", "DriveMix", "DriveToneHz", "DriveKe
 MIXER_V3 = {"Limiter", "LimiterInputDb", "LimiterCeilingDb", "LimiterReleaseMs", "SidechainTrack", "EchoBeats", "Stutter", "StutterBeats",
             "CabinetImpulseMix", "CabinetImpulseGainDb", "CabinetImpulseNormalize", "Color"}
 MIXER_FIELDS = MIXER_V1 | MIXER_V2 | MIXER_V3          # MusicMixerSettings (C# names; a test checks the list against the engine)
+MASTER_ONLY = {"Limiter", "LimiterInputDb", "LimiterCeilingDb", "LimiterReleaseMs"}   # this engine limits the master only
 AUTOMATION_TARGETS = ("volume", "pan", "lowpass", "highpass", "echo", "chorus", "reverb", "pitch", "modulation", "brightness", "gate",
                       "crush", "drive", "driveMix", "stutter", "width", "speed", "rotary")   # MusicAutomation.JsonNames
 TRACK_ONLY_TARGETS = {"pan", "pitch", "modulation", "brightness"}
@@ -988,6 +989,10 @@ def compile(spec, spec_dir=Path("."), auto_fetch=True, part_budget=None):
             used = sorted(set(fields) & group)
             if used and version < needed:
                 warnings.append(f"{where}: {', '.join(used)} need playbackVersion {needed}; V{version} ignores them")
+        limiter = sorted(set(fields) & MASTER_ONLY)
+        if limiter and where != "master":
+            warnings.append(f"{where}: {', '.join(limiter)} has no effect here: this engine has a limiter on the master only, not on "
+                            "tracks or buses. Use a Compressor (high Ratio, short AttackMs) on the track, or the master Limiter / targetLufs")
 
     # parts, within the engine budget
     budget = (part_budget or MAX_PARTS) - additive

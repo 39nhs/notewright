@@ -350,6 +350,11 @@ def _spectrum_advice(report, parts, drums=()):
         elif width > .9:
             tips.append(f"the mix is very wide (width {width:.2f}): out-of-phase sounds vanish in mono; narrow StereoWidth or pans")
     lufs, peak = report.get("lufs"), report.get("truePeakDb")
+    push = report.get("limiterInputDb") or 0
+    if report.get("targetLufs") and push > 6:
+        tips.append(f"the limiter pushed {push:.1f} dB to reach {report['targetLufs']:g} LUFS: attacks get squashed and the sound turns "
+                    "brittle. For quiet or solo material (solo piano, ballads, ambient) try targetLufs -20 to -21, or raise the track "
+                    "gains so the limiter has less to do")
     if lufs is not None and not report.get("targetLufs") and lufs < -20 and not report.get("gainDb"):
         tips.append(f"integrated loudness {lufs:.1f} LUFS is quiet next to streamed music (about -14): set \"targetLufs\": -14 in the spec")
     if peak is not None and peak + (report.get("gainDb") or 0) > -.5:
@@ -578,7 +583,7 @@ HINTS = [
     (r"is not a note|is not a pitch", '"C4", "F#3", "Bb2", "60", or a drum name like "kick", "snare", "hat"'),
     (r"a point is|expected a list of points", '[{"bar": 1, "value": -30}, {"bar": 3, "value": 0, "curve": "smooth"}]  or  [[0, -30], [8, 0, "linear"]]'),
     (r"give 'bars' \(or 'beats'\)", '{"name": "verse", "bars": 8, "play": {"drums": "beat", "bass": "bassline"}}'),
-    (r"unknown chord", '"chords": "Dm9 G7sus4 Cmaj7 A7b9"  → qualities: m 7 maj7 m7 m7b5 dim dim7 aug sus2 sus4 7sus4 6 m6 add9 9 m9 maj9 7b9 5, '
+    (r"unknown chord", '"chords": "Dm9 G7sus4 Cmaj7 A7b9"  → qualities: m 7 maj7 m7 m7b5 dim dim7 aug sus2 sus4 7sus4 9sus4 7sus2 6 m6 69 add9 madd9 9 m9 maj9 11 13 7b9 7#9 7#11 5, '
                        'slash bass C/E, or numerals in the song key: "ii7 V7 Imaj7", "i bVII bVI"; ":2" = two slots, "-" holds'),
     (r"unknown pattern", '"patterns": {"riff": {"melody": "A4:0.5 C5 E5 r:0.5"}}  then play it with "riff"'),
     (r"'groove'", '{"groove": "rock", "fill": 4}  on a drum track; grooves: rock, fourOnFloor, halfTime, breakbeat, metal, shuffle'),

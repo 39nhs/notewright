@@ -70,7 +70,8 @@ Relative paths are relative to the spec file.
   "layer": "Melody",             // Melody | Bass | Harmony | Drums (engine grouping; drums instruments default to Drums)
   "gain": 0.3,                   // 0-1 linear (default 0.5). Sample-library level offsets are added automatically
   "pan": -0.2,                   // -1 left .. 1 right
-  "attack": 0.01, "release": 0.3,// seconds (default: the instrument's)
+  "attack": 0.01, "release": 0.3,// seconds (default: the instrument's: its SFZ ampeg_release, 8 s for one-shot drums
+                                 // and loop_mode=one_shot SFZs so cymbals ring out, else 0.3; at most 8)
   "glide": 0.06,                 // 0-2 s: overlapping notes slide (808 slides, portamento leads)
   "drive": 12, "driveMode": "Soft", // per-voice saturation dB 0-48; Soft | Hard | Fold | Fuzz
   "effects": { "EchoWet": 0.2, "LowPassHz": 6000 }, // this track's own mixer chain (same fields as "master")
@@ -143,11 +144,12 @@ it for accompaniment and keep writing melodies and hooks yourself.
   "drums": {"groove": "shuffle", "fill": 4, "variation": 0.2, "seed": 1}
 }
 ```
-- `chords`: chord names (`Am F#m7 C/E Bbmaj7 G7 Dsus4 C7sus4 F6 Dm6 Ebmaj9 A7b9 Edim A5`; qualities: m 7 maj7 m7 m7b5 dim dim7 aug sus2 sus4 7sus4 6 m6 add9 9 m9 maj9 7b9 5) or numerals in the song `key` (`I V vi IV`, `i bVI bVII`, `V7`,
+- `chords`: chord names (`Am F#m7 C/E Bbmaj7 G7 Dsus4 C7sus4 F6 Dm6 Ebmaj9 A7b9 Edim A5`; qualities: m 7 maj7 m7 m7b5 dim dim7 aug sus2 sus4 7sus4 9sus4 7sus2 6 m6 69 add9 madd9 9 m9 maj9 11 13 7b9 7#9 7#11 5) or numerals in the song `key` (`I V vi IV`, `i bVI bVII`, `V7`,
   `ii7`); `Am:2` lasts two slots, `-` holds the previous chord one more slot. A slot is `per` beats (default one bar). The
   progression repeats to fill the section. Written chords also fill the song's chord track (`chords`), which `check` compares
-  melodies against (in the song file, 7sus4, 6, m6, maj9 and 7b9 are written as the nearest chord the engine reads: sus4, major,
-  minor, maj7, 7; the notes keep the full chord).
+  melodies against (in the song file, qualities the engine's chord track lacks are written as the nearest one it reads: 7sus4 and
+  9sus4 → sus4, 7sus2 → sus2, 6 → major, m6 and madd9 → minor, 69 → add9, maj9 → maj7, 11 and 13 → 9, 7b9, 7#9 and 7#11 → 7;
+  the notes keep the full chord).
 - `as`: `chords` (default; voiced with smooth voice leading inside `range`, default E3-E5; `voices` 2-6 = notes per chord),
   `bass` (`style` root / rootFifth / octave / walking, near `register`, default E2) or `arp` (`order` up / down / upDown / downUp /
   random / asVoiced, a note every `rate` beats across `octaves`, `gate` 0-1 = note length share, `range` default C4-C6).
