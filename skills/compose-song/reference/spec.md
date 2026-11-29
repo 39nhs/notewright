@@ -155,8 +155,11 @@ it for accompaniment and keep writing melodies and hooks yourself.
   random / asVoiced, a note every `rate` beats across `octaves`, `gate` 0-1 = note length share, `range` default C4-C6).
 - `rhythm` + `step`: when the notes play — `x` accent, `o` soft, `-` hold, `.` rest, one character per `step` beats; spaces
   and `|` only group the steps, as in drum grids (`"x..x..x. x...x..."`; no rhythm = held for the whole chord). `velocity`, `transpose`, `octave` as for patterns.
-- `groove` (drum tracks): `rock fourOnFloor halfTime breakbeat metal shuffle`. Plain n/4 bars use a 16-step groove; other bars (7/8,
-  5/4 grouped 3+2, 13/16 …) accent each count group of the meter (`meterChanges` `grouping`, default 7/8 = 2+2+3). A crash opens
+- `groove` (drum tracks): `rock fourOnFloor halfTime breakbeat metal shuffle jazz latin trap reggae funk punk dembow boomBap twoBeat`
+  (jazz: ride with swung off-eighths and a feathered kick; latin: bossa kick and rim clave; trap: half time with a 32nd hat roll on
+  the last beat; reggae: one drop; funk: ghost notes and 16th hats; punk: fast skank; dembow: reggaeton's 3+3+2; boomBap: hip-hop,
+  swing the song; twoBeat: boom-chick for country, polka and cut time). Plain n/4 and 2/2 bars use a 16-step groove over four
+  beats; other bars (7/8, 5/4 grouped 3+2, 13/16 …) accent each count group of the meter (`meterChanges` `grouping`, default 7/8 = 2+2+3). A crash opens
   every `fill` bars and their last bar ends in a fill (0 = none); `variation` 0-1 adds seeded ghost notes and hat dynamics.
 
 ### Polymeter

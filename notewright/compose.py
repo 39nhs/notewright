@@ -5,8 +5,9 @@ import math
 import re
 
 MAX_NOTES = 65536
-DRUM_KEYS = {"kick": 36, "snare": 38, "closedHat": 42, "openHat": 46, "crash": 49, "tom": 45}
-# One 4/4 bar in 16 sixteenth steps: kick, snare, closed hat, open hat. Shuffle swings the off-eighths.
+DRUM_KEYS = {"kick": 36, "snare": 38, "closedHat": 42, "openHat": 46, "crash": 49, "tom": 45, "ride": 51}
+# One 4/4 bar in 16 sixteenth steps: kick, snare, closed hat, open hat and (optional fifth) ride. Shuffle swings the off-sixteenths,
+# jazz the off-eighths (to the beat's last triplet).
 GROOVES = {
     "rock":        ("x.......x.o.....", "....x.......x...", "x.o.x.o.x.o.x.o.", "................"),
     "fourOnFloor": ("x...x...x...x...", "....x.......x...", "x.x.x.x.x.x.x.x.", "..x...x...x...x."),
@@ -14,6 +15,24 @@ GROOVES = {
     "breakbeat":   ("x.x.......xo....", "....x..o.o..x..o", "x.x.x.x.x.x.x.x.", "................"),
     "metal":       ("xxxxxxxxxxxxxxxx", "....x.......x...", "x...x...x...x...", "................"),
     "shuffle":     ("x.......x.o.....", "....x.......x...", "x.ox.ox.ox.ox.o.", "................"),
+    # ride "ding, ding-da" with the hi-hat foot on 2 and 4, a feathered kick and sparse snare comping
+    "jazz":        ("o...o...o...o...", "......o.......o.", "....x.......x...", "................", "x...x.o.x...x.o."),
+    # bossa: kick on 1, the "and" of 2, 3 and the "and" of 4; rim clave; soft straight eighths
+    "latin":       ("x.....o.x.....o.", "...o..o...o..o..", "o.o.o.o.o.o.o.o.", "................"),
+    # half time: the snare on 3, a syncopated 808 kick, sixteenth hats (a roll on the bar's last beat)
+    "trap":        ("x......x..x.....", "........x.......", "xoxoxoxoxoxoxoxo", "................"),
+    # one drop: kick and snare together on 3 only, hats on the off-beats
+    "reggae":      ("........x.......", "........x.......", "..x...x...x...x.", "................"),
+    # funk: syncopated kick, backbeat with ghosts around it, sixteenth hats, an open hat before the bar line
+    "funk":        ("x..x......x..x..", ".o..x..o.o..x..o", "xoxoxoxoxoxoxoxo", "..............x."),
+    # punk skank: kick on every beat, snare on every off-eighth, straight eighth hats
+    "punk":        ("x...x...x...x...", "..x...x...x...x.", "x.x.x.x.x.x.x.x.", "................"),
+    # dembow: four-on-the-floor kick under a 3+3+2 snare
+    "dembow":      ("x...x...x...x...", "...x..x....x..x.", "x.x.x.x.x.x.x.x.", "................"),
+    # boom bap: a heavy kick with a pickup, a hard backbeat, eighth hats (swing the song)
+    "boomBap":     ("x......x..x.....", "....x.......x...", "x.x.x.x.x.x.x.x.", "......o........."),
+    # two-beat: kick on 1 and 3, brushed train snare with the backbeat accented, no hats
+    "twoBeat":     ("x.......x.......", "o.o.x.o.o.o.x.o.", "................", "................"),
 }
 BASS_STYLES = ("root", "rootFifth", "octave", "walking")
 ARP_ORDERS = ("up", "down", "upDown", "downUp", "random", "asVoiced")
@@ -128,14 +147,15 @@ def _near(pitch_class, register):
 
 def bass(steps, style="root", register=40, pattern="", step=1.0, velocity=.85):
     """A bass line under the progression (the chord's bass note for slash chords) near the register: root, rootFifth, octave or walking
-    (chord tones, then a chromatic approach into the next chord on the last hit)."""
+    (chord tones, then a chromatic approach into the next chord on the last hit; into the same root again, a step up from the chord's
+    seventh or fifth below, since a semitone off the root would clash with the chord). The last chord leads back to the first."""
     if style not in BASS_STYLES:
         raise ComposeError(f"bass style must be one of {', '.join(BASS_STYLES)}")
     notes = []
     for i, (chord, beat, beats) in enumerate(steps):
         root = _near(chord.bass, register)
         fifth = root + chord.fifth
-        nxt = _near(steps[i + 1][0].bass, register) if i + 1 < len(steps) else root
+        nxt = _near(steps[(i + 1) % len(steps)][0].bass, register)        # the last chord leads back to the first (songs loop)
         line = list(hits(pattern, step, beat, beats))
         for h, (at, length, accent) in enumerate(line):
             if style == "rootFifth":
@@ -144,7 +164,8 @@ def bass(steps, style="root", register=40, pattern="", step=1.0, velocity=.85):
                 key = root if h % 2 == 0 else root + 12
             elif style == "walking":
                 if h == len(line) - 1 and len(line) > 1:
-                    key = nxt + (-1 if nxt > root else 1)
+                    key = (nxt + (-1 if nxt > root else 1) if nxt != root else
+                           root + chord.intervals[3] - 12 if len(chord.intervals) >= 4 else fifth - 12)
                 else:
                     key = root if h == 0 else root + chord.intervals[min(1, len(chord.intervals) - 1)] if h % 3 == 1 else fifth
             else:
@@ -202,7 +223,7 @@ def drums(style, bars, fill_every=4, seed=1, variation=.2):
     for index, (start, length, numerator, denominator, groups) in enumerate(bars):
         fill = fill_every > 0 and (index + 1) % fill_every == 0
         crash = fill_every > 0 and index % fill_every == 0
-        if denominator == 4 and groups is None and length == int(length) and 1 <= length <= 12:
+        if denominator in (4, 2) and groups is None and length == int(length) and 1 <= length <= 12:   # 2/2 plays the 4/4 groove
             _groove_bar(notes, style, start, int(length), fill, crash, random, variation)
         else:
             _grouped_bar(notes, style, start, length, 4.0 / denominator, groups or default_grouping(numerator, denominator), fill, crash,
@@ -212,17 +233,17 @@ def drums(style, bars, fill_every=4, seed=1, variation=.2):
 
 
 def _groove_bar(notes, style, start, beats, fill, crash, random, variation):
-    lanes = ("kick", "snare", "closedHat", "openHat")
+    lanes = ("kick", "snare", "closedHat", "openHat", "ride")
     fill_from = (beats - 1) * 4 if fill else 10 ** 9
     for step in range(beats * 4):
-        beat = start + step * .25 + (.0833 if style == "shuffle" and step % 2 == 1 else 0)
+        beat = start + step * .25 + (.0833 if style == "shuffle" and step % 2 == 1 else 0) + (1 / 6 if style == "jazz" and step % 4 == 2 else 0)
         if step >= fill_from:
             f = step - fill_from
             _add(notes, beat, .2, DRUM_KEYS["tom" if f >= 2 else "snare"], min(1.0, .6 + .1 * f))
             if f == 0:
                 _add(notes, beat, .2, 36, .9)
             continue
-        for lane, role in enumerate(lanes):
+        for lane, role in enumerate(lanes[:len(GROOVES[style])]):
             c = GROOVES[style][lane][step % 16]
             vel = .9 if c == "x" else .45 if c == "o" else 0.0
             if vel == 0 and lane == 1 and step % 2 == 1 and random.unit() < variation * .15:
@@ -231,7 +252,9 @@ def _groove_bar(notes, style, start, beats, fill, crash, random, variation):
                 continue
             if lane >= 2:
                 vel = max(.2, min(1.0, vel * (1 - variation * .3 + random.unit() * variation * .6) * (1 if step % 4 == 0 else .8)))
-            _add(notes, beat, .4 if lane == 3 else .2, DRUM_KEYS[role], vel)
+            _add(notes, beat, .4 if lane >= 3 else .2, DRUM_KEYS[role], vel)
+            if style == "trap" and lane == 2 and step >= (beats - 1) * 4:       # the hats roll in 32nds through the last beat
+                _add(notes, beat + .125, .1, 42, max(.2, vel * .7))
     if crash:
         _add(notes, start, 1, 49, .85)
 
@@ -258,6 +281,7 @@ def _grouped_bar(notes, style, start, length, count, groups, fill, crash, random
             at += size
             continue
         odd = g % 2 == 1
+        last = g == len(groups) - 1
         if style == "fourOnFloor":
             hit("kick", group_start, .95)
             if odd:
@@ -271,24 +295,77 @@ def _grouped_bar(notes, style, start, length, count, groups, fill, crash, random
                 hit("snare", group_start, .9)
         elif style == "breakbeat":
             hit("snare" if odd else "kick", group_start, .9 if odd else .95)
-            if g == len(groups) - 1 and size >= 2:
+            if last and size >= 2:
                 hit("kick", group_start + count, .7)
         elif style == "metal":
             for k in range(size):
                 hit("kick", group_start + k * count, .95 if k == 0 else .7)
             if odd:
                 hit("snare", group_start, .9)
-        else:
+        elif style == "trap":                      # half time: the kick opens the bar, the snare lands on the middle group
+            if g == 0:
+                hit("kick", group_start, .95)
+            if g == middle and g > 0:
+                hit("snare", group_start, .9)
+            if last and size >= 2:
+                hit("kick", group_start + count, .75)
+        elif style == "reggae":                    # one drop: kick and snare together on the middle group only
+            if g == middle:
+                hit("kick", group_start, .9)
+                hit("snare", group_start, .85)
+        elif style == "jazz":                      # feathered kick on every group, the snare comps on odd ones
+            hit("kick", group_start, .45)
+            if odd:
+                hit("snare", group_start + count * max(0, size - 1), .4)
+        elif style == "latin":                     # a kick on every group, a rim clave on each group's last count
+            hit("kick", group_start, .6 if odd else .85)
+            if size >= 2:
+                hit("snare", group_start + count * (size - 1), .5)
+        elif style == "funk":                      # kick on even groups and a pickup before the bar line, backbeat with a ghost after
+            if not odd:
+                hit("kick", group_start, .95)
+            else:
+                hit("snare", group_start, .9)
+                if size >= 2:
+                    hit("snare", group_start + count, .3)
+            if last and size >= 2:
+                hit("kick", group_start + count * (size - 1), .7)
+        elif style == "punk":                      # skank: a kick on every group, the snare on every other count
+            hit("kick", group_start, .95)
+            for k in range(1, size):
+                if k % 2 == 1 or size == 2:
+                    hit("snare", group_start + k * count, .85)
+        elif style == "dembow":                    # a kick on every group, the snare on each group's last count
+            hit("kick", group_start, .9)
+            if size >= 2:
+                hit("snare", group_start + count * (size - 1), .85)
+        elif style == "boomBap":                   # kick on even groups with a pickup into the next, a hard snare on odd ones
+            if not odd:
+                hit("kick", group_start, .95)
+                if size >= 2 and g + 1 < len(groups):
+                    hit("kick", group_start + count * (size - 1), .7)
+            else:
+                hit("snare", group_start, .95)
+        elif style == "twoBeat":                   # boom-chick, a soft train snare on the other counts
+            hit("snare" if odd else "kick", group_start, .85 if odd else .9)
+            for k in range(1, size):
+                hit("snare", group_start + k * count, .35)
+        else:                                      # rock, shuffle
             hit("snare" if odd else "kick", group_start, .9 if odd else .95)
             if len(groups) == 1 and size >= 2:
                 hit("snare", group_start + count * (size // 2), .9)
-        if style != "metal" and size >= 2 and random.unit() < variation * .5:
+        if style not in ("metal", "reggae") and size >= 2 and random.unit() < variation * .5:
             hit("snare", group_start + (size - 1) * count, .3)
+        hat = "ride" if style == "jazz" else "closedHat"
         t = 0.0
         while t < group_length - 1e-9:
-            if not ((style == "shuffle" and 0 < t < group_length - count - 1e-9) or (style == "metal" and t > 0)):
+            if style == "twoBeat":
+                break                              # no hats (the 4/4 groove has none either)
+            skip = (style in ("shuffle", "jazz") and 0 < t < group_length - count - 1e-9) or (style == "metal" and t > 0) or \
+                (style == "reggae" and t == 0)
+            if not skip:
                 vel = .85 if t == 0 else .5
-                hit("closedHat", group_start + t, max(.2, min(1.0, vel * (1 - variation * .3 + random.unit() * variation * .6))))
+                hit(hat, group_start + t, max(.2, min(1.0, vel * (1 - variation * .3 + random.unit() * variation * .6))))
             t += hat_step
         at += size
     if crash:
