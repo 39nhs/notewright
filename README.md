@@ -113,6 +113,12 @@ python3 notewright.py render mysong.json --section chorus # 일부만 빠르게
   `https://api.nuget.org/v3-flatcontainer/microsoft.net.compilers.toolset/` (.NET SDK는 자체 컴파일러를 써서 받지 않음)
 - VSCO 2 CE 악기: 곡에 쓰는 샘플만 — `https://raw.githubusercontent.com/sgossner/VSCO-2-CE/<고정 커밋>/`, 이 주소가 막혀 있으면
   같은 커밋을 git으로 `https://github.com/sgossner/VSCO-2-CE`에서 (필요한 파일만 받는 임시 저장소, 받은 뒤 삭제)
+- 압축 파일로 배포되는 무료 악기(`instruments fetch`로 받을 때만, 처음 한 번): GitHub 릴리스
+  (`https://github.com/freepats/…`, `https://github.com/sfzinstruments/karoryfer.emilyguitar/…`,
+  `https://github.com/facebookincubator/Meta-open-sound/…`), `https://archive.org/download/SalamanderGrandPianoV3/…`,
+  `https://freepats.zenvoid.org/Organ/RockOrganEmulation/…`. 고정한 SHA-256으로 확인한 뒤 `~/.notewright/libraries/<라이브러리>/`에
+  풀고 압축 파일은 지웁니다. `.7z`는 설치된 7-Zip이나 `py7zr`로 풉니다. 주소가 막혀 있으면 직접 받은 파일을
+  `~/.notewright/downloads/<라이브러리>/`에 두고 다시 fetch하거나, 푼 폴더를 `instruments scan`합니다.
 - `setup`/`doctor`는 위 악기 주소에 접속되는지 확인합니다(작은 파일 1개 요청, 또는 `git ls-remote`). `setup`은 `~/.notewright`에 `setup.json`(점검 결과 캐시)과 `runtime.json`(검증된 런타임)을 씁니다.
 - 플러그인이 시스템 패키지를 직접 설치하지는 않습니다. claude.ai·Cowork 같은 일회용 실행 환경에서는 스킬 안내에 따라 Claude가
   `dotnet-sdk-8.0`을 OS 패키지 저장소에서 설치할 수 있고, 내 컴퓨터에서는 설치 명령을 알려 주기만 합니다.

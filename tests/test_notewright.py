@@ -1174,6 +1174,127 @@ class FoundByBandSongs(unittest.TestCase):
                          tracks={"lead": {"instrument": "lead"}, "drums": {"instrument": "drums", "release": 0.2}})
         self.assertEqual(spec.compile(data)[0]["parts"][1]["release"], 0.2)    # a track's release still wins
 
+    def test_scan_finds_misplaced_samples_and_layer_names(self):
+        """An unpacked piano whose SFZ points one folder off: one piano with a warning, not hundreds of one-shots."""
+        root = Path(tempfile.mkdtemp()) / "piano"
+        (root / "pack" / "48khz24bit").mkdir(parents=True)
+        names = [f"{n}v{v}" for n in ("A0", "C4", "F#5") for v in (1, 8, 16)]
+        for n in names:
+            tone(root / "pack" / "48khz24bit" / f"{n}.wav")
+        regions = "".join(f"<region> sample=44.1khz16bit\\{n}.wav pitch_keycenter={n[:-2] if n[-2] == 'v' else n[:-3]} "
+                          f"lovel={(int(n.split('v')[1]) - 1) * 8} hivel={int(n.split('v')[1]) * 8 - 1}\n" for n in names)
+        pedal = "<region> sample=44.1khz16bit\\pedalD1.wav lokey=-1 hikey=-1 on_locc64=126 on_hicc64=127\n"
+        tone(root / "pack" / "48khz24bit" / "pedalD1.wav")
+        (root / "pack" / "Grand.sfz").write_text("// Grand piano, CC BY 3.0, sampled by Some Body\n" + regions + pedal)
+        (root / "pack" / "Empty.sfz").write_text("")
+        warnings = []
+        found = catalog.scan(root, library="piano", warnings=warnings)
+        self.assertEqual([e["id"] for e in found], ["local:piano/grand"], warnings)          # no one-shot per WAV
+        piano = found[0]
+        self.assertEqual(len(piano["regions"]), 9)
+        self.assertEqual((piano["license"], piano["credit"]), ("CC BY 3.0", "Some Body"))
+        self.assertTrue(any("using the same files found in" in w for w in warnings), warnings)
+        self.assertTrue(any("1 regions played by a controller" in w for w in warnings), warnings)
+        # a folder of note+layer names alone is one 16-layer-style set, not one-shots
+        loose = Path(tempfile.mkdtemp()) / "loose"
+        loose.mkdir()
+        for n in names:
+            tone(loose / f"{n}.wav")
+        sets = catalog.scan(loose, library="loose")
+        self.assertEqual(len(sets), 1)
+        self.assertEqual(sorted({r["key"] for r in sets[0]["regions"]}), [21, 60, 78])
+        self.assertEqual(len({(r["lovel"], r["hivel"]) for r in sets[0]["regions"]}), 3)
+        # samples nowhere to be found: said, with the count
+        lost = Path(tempfile.mkdtemp()) / "lost"
+        lost.mkdir()
+        (lost / "Lost.sfz").write_text("<region> sample=gone/C4.wav key=60\n<region> sample=gone/D4.ogg key=62\n")
+        warnings = []
+        self.assertEqual(catalog.scan(lost, library="lost", warnings=warnings), [])
+        self.assertTrue(any("0 of 1 samples found" in w for w in warnings), warnings)
+        self.assertTrue(any("1 OGG samples skipped" in w for w in warnings), warnings)
+
+    def test_licenses_and_credits(self):
+        from notewright import catalog as c
+        root = Path(tempfile.mkdtemp()) / "lib"
+        (root / "a").mkdir(parents=True)
+        cases = {"CC0 1.0 Universal (CC0 1.0) Public Domain Dedication": ("CC0 1.0", False),
+                 "This work is licensed under a Creative Commons Attribution 4.0 International License.": ("CC BY 4.0", True),
+                 "License: CC BY-SA 3.0": ("CC BY-SA 3.0", True), "GNU GENERAL PUBLIC LICENSE\n Version 3, 29 June 2007": ("GPL-3.0", True),
+                 "nothing to see": (c.UNKNOWN_LICENSE, False)}
+        for text, (name, owed) in cases.items():
+            (root / "LICENSE.txt").write_text(text)
+            self.assertEqual(c._license(root / "a", root)[::2], (name, owed), text)
+        (root / "LICENSE.txt").write_text("Creative Commons Attribution 3.0\nCopyright (c) 2012 Some Body")
+        tone(root / "a" / "C4.wav")
+        tone(root / "a" / "C5.wav")
+        entry = catalog.scan(root, library="credited")[0]
+        self.assertEqual((entry["license"], entry["credit"]), ("CC BY 3.0", "Some Body"))
+        data = tiny_spec(instruments={"lead": entry["id"], "drums": "synth:drum-kit"})
+        warnings = spec.compile(data)[1]["warnings"]
+        self.assertTrue(any(w.startswith("credit required") and "CC BY 3.0, Some Body" in w for w in warnings), warnings)
+
+    def test_archive_libraries(self):
+        """A registry library shipped as one archive: downloaded once, checked against its SHA-256, unpacked, its SFZ found by a
+        glob even when the SFZ points one folder off; a wrong hash is refused."""
+        import hashlib
+        import tarfile
+        import zipfile
+        from unittest import mock
+        work = Path(tempfile.mkdtemp())
+        pack = work / "src" / "Piano V1"
+        (pack / "48khz").mkdir(parents=True)
+        for n in ("C4", "C5"):
+            tone(pack / "48khz" / f"{n}.wav")
+        (pack / "Piano V1.sfz").write_text("<region> sample=44khz\\C4.wav key=60\n<region> sample=44khz\\C5.wav key=72\n")
+        archives = {}
+        with zipfile.ZipFile(work / "piano.zip", "w") as z:
+            for f in pack.rglob("*"):
+                z.write(f, f.relative_to(work / "src"))
+        with tarfile.open(work / "piano.tar.bz2", "w:bz2") as t:
+            t.add(pack, arcname="Piano V1")
+        for name in ("piano.zip", "piano.tar.bz2"):
+            archives[name] = hashlib.sha256((work / name).read_bytes()).hexdigest()
+        real = catalog.registry()
+
+        def fake(name, sha):
+            reg = json.loads(json.dumps(real))
+            reg["libraries"]["testpiano"] = {"name": "t", "license": "CC0-1.0", "credit": "", "homepage": "",
+                                             "archive": {"url": (work / name).as_uri(), "sha256": sha, "size": (work / name).stat().st_size}}
+            reg["instruments"].append({"id": "testpiano:piano", "name": "Piano", "library": "testpiano", "sfz": "**/Piano*.sfz",
+                                       "kind": "melodic", "tags": ["piano"], "description": ""})
+            return reg
+        for name, sha in archives.items():
+            catalog.remove("testpiano:piano") if "testpiano:piano" in catalog.load()["instruments"] else None
+            shutil.rmtree(Path(HOME) / "libraries" / "testpiano", ignore_errors=True)
+            with mock.patch.object(catalog, "registry", lambda: fake(name, sha)):
+                entry = catalog.fetch("testpiano:piano", quiet=True)
+                self.assertEqual(sorted(r["key"] for r in entry["regions"]), [60, 72], name)
+                self.assertTrue(all(Path(r["sample"]).exists() for r in entry["regions"]))
+                self.assertFalse((Path(HOME) / "downloads" / "testpiano" / name).exists())     # the archive is deleted once unpacked
+        catalog.remove("testpiano:piano")
+        shutil.rmtree(Path(HOME) / "libraries" / "testpiano", ignore_errors=True)
+        with mock.patch.object(catalog, "registry", lambda: fake("piano.zip", "0" * 64)):
+            with self.assertRaises(catalog.CatalogError) as error:
+                catalog.fetch("testpiano:piano", quiet=True)
+        self.assertIn("SHA-256", str(error.exception))
+        self.assertFalse((Path(HOME) / "libraries" / "testpiano").exists())
+        # members pointing outside the target are refused
+        evil = work / "evil.zip"
+        with zipfile.ZipFile(evil, "w") as z:
+            z.writestr("../outside.txt", "x")
+        with self.assertRaises(catalog.CatalogError):
+            catalog._unpack(evil, work / "unpacked")
+        self.assertFalse((work / "outside.txt").exists())
+
+    def test_registry_archives_are_pinned(self):
+        reg = catalog.registry()
+        for library_id, library in reg["libraries"].items():
+            if "archive" in library:
+                self.assertRegex(library["archive"]["sha256"], r"^[0-9a-f]{64}$", library_id)
+                self.assertGreater(library["archive"]["size"], 0)
+                self.assertTrue(library["license"] and library["credit"], library_id)
+        self.assertTrue(all(e["library"] in reg["libraries"] for e in reg["instruments"]))
+
     def test_a_track_limiter_is_flagged(self):
         data = tiny_spec(tracks={"lead": {"instrument": "lead", "effects": {"Limiter": True, "LimiterCeilingDb": -3}},
                                  "drums": {"instrument": "drums"}},

@@ -8,6 +8,105 @@
    "raw": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/6dd651d55dde97fd4028699be9d4481f26917891/",
    "git": "https://github.com/sgossner/VSCO-2-CE",
    "commit": "6dd651d55dde97fd4028699be9d4481f26917891"
+  },
+  "salamander": {
+   "name": "Salamander Grand Piano V3 (Yamaha C5, 16 velocity layers)",
+   "license": "CC-BY-3.0",
+   "credit": "Salamander Grand Piano by Alexander Holm (CC BY 3.0) — credit required",
+   "homepage": "https://archive.org/details/SalamanderGrandPianoV3",
+   "archive": {
+    "url": "https://archive.org/download/SalamanderGrandPianoV3/SalamanderGrandPianoV3_44.1khz16bit.tar.bz2",
+    "size": 488713261,
+    "sha256": "fe595c7722b70860e6377f82948d1c0cfcf27ecebf500dc79534408a78a62892"
+   }
+  },
+  "emilyguitar": {
+   "name": "Karoryfer Emilyguitar",
+   "license": "CC0-1.0",
+   "credit": "Karoryfer Samples (played and mapped by D. Smolken)",
+   "homepage": "https://github.com/sfzinstruments/karoryfer.emilyguitar",
+   "archive": {
+    "url": "https://github.com/sfzinstruments/karoryfer.emilyguitar/releases/download/v1.001/Karoryfer.Emilyguitar.v1.001.zip",
+    "size": 103484350,
+    "sha256": "ffef3b28972763820bee73660a25cf47ea6e13b184342fd5d325a5631598cacb"
+   }
+  },
+  "fingerbass-yr": {
+   "name": "Finger Bass YR (FreePats)",
+   "license": "CC0-1.0",
+   "credit": "Andrea Biasior / FreePats",
+   "homepage": "https://github.com/freepats/electric-bass-YR",
+   "archive": {
+    "url": "https://github.com/freepats/electric-bass-YR/releases/download/2019-09-30/FingerBassYR-SFZ+WAV-20190930.7z",
+    "size": 5300760,
+    "sha256": "7a8075f8560c0f397283b221e35139473a2517a6fc427beed4f3fffa0619333d"
+   }
+  },
+  "pickedbass-yr": {
+   "name": "Picked Bass YR (FreePats)",
+   "license": "CC0-1.0",
+   "credit": "Andrea Biasior / FreePats",
+   "homepage": "https://github.com/freepats/electric-bass-YR",
+   "archive": {
+    "url": "https://github.com/freepats/electric-bass-YR/releases/download/2019-09-30/PickedBassYR-SFZ+WAV-20190930.7z",
+    "size": 4715304,
+    "sha256": "ba301f87e5e677d486d0c112950006531523479e54b891aef21dc71b754a0e3a"
+   }
+  },
+  "eguitar-fsbs": {
+   "name": "EGuitar FSBS clean, bridge pickup, small (FreePats)",
+   "license": "CC0-1.0",
+   "credit": "FreePats",
+   "homepage": "https://github.com/freepats/electric-guitar-FSBS-clean",
+   "archive": {
+    "url": "https://github.com/freepats/electric-guitar-FSBS-clean/releases/download/2026-08-07/EGuitarFSBS-clean-bridge-small-SFZ+WAV-20260807.7z",
+    "size": 4770785,
+    "sha256": "b3e8226ae8e879f86ffcac75bcedf061cff6cf87933d58dc9c890c6c4cd6ad73"
+   }
+  },
+  "muldjordkit": {
+   "name": "MuldjordKit (FreePats SFZ edition)",
+   "license": "CC-BY-4.0",
+   "credit": "MuldjordKit by Lars Muldjord / DrumGizmo team (FreePats SFZ edition), CC BY 4.0 — credit required",
+   "homepage": "https://github.com/freepats/muldjordkit",
+   "archive": {
+    "url": "https://github.com/freepats/muldjordkit/releases/download/2020-10-18/MuldjordKit-SFZ+WAV-20201018.7z",
+    "size": 233554549,
+    "sha256": "b18dd10d8eab2b812a6624f25d4e05d5ecbf9d44114557b77ba62323472bddfe"
+   }
+  },
+  "worldpercussion": {
+   "name": "World Percussion (FreePats)",
+   "license": "CC0-1.0",
+   "credit": "Xavimart and FreePats (the bundled picture.jpg is CC BY 4.0)",
+   "homepage": "https://github.com/freepats/world-percussion",
+   "archive": {
+    "url": "https://github.com/freepats/world-percussion/releases/download/2020-09-05/WorldPercussion-SFZ+WAV-20200905.7z",
+    "size": 8749854,
+    "sha256": "71a17639bd1884e9a1698de6f801770931e848e41b99a35aa6763f5a876663b2"
+   }
+  },
+  "rockorgan": {
+   "name": "Rock Organ Emulation (FreePats, setBfree tonewheel)",
+   "license": "CC0-1.0",
+   "credit": "FreePats",
+   "homepage": "https://freepats.zenvoid.org/",
+   "archive": {
+    "url": "https://freepats.zenvoid.org/Organ/RockOrganEmulation/RockOrganEmulation-SFZ-20190715.tar.xz",
+    "size": 12576272,
+    "sha256": "07321d9498dc31982c44ea9483919df3f426e3d392a15bb2947b0e3fe247f718"
+   }
+  },
+  "meta-steel-guitar": {
+   "name": "Meta Steel Guitar (Meta Open Sound, WAV)",
+   "license": "CC0-1.0",
+   "credit": "Meta Open Sound",
+   "homepage": "https://github.com/facebookincubator/Meta-open-sound",
+   "archive": {
+    "url": "https://github.com/facebookincubator/Meta-open-sound/releases/download/meta-steel-guitar-v1.0.0/meta-open-sound-meta-steel-guitar-wav.zip",
+    "size": 663385210,
+    "sha256": "caaa8a9c07217f4a82d1dfd9f5657c286155464b66bf4dd27797811c2558a909"
+   }
   }
  },
  "instruments": [
@@ -1243,6 +1342,221 @@
     "xylophone"
    ],
    "description": "VSCO 2 Community Edition — Xylophone"
+  },
+  {
+   "id": "salamander:grand-piano",
+   "name": "Salamander Grand Piano",
+   "library": "salamander",
+   "sfz": "**/SalamanderGrandPianoV3*.sfz",
+   "kind": "melodic",
+   "tags": [
+    "piano",
+    "grand",
+    "acoustic",
+    "keys",
+    "jazz",
+    "classical",
+    "salamander"
+   ],
+   "description": "Yamaha C5 grand, A0-C8, 16 velocity layers (CC BY 3.0: credit required); 489 MB download"
+  },
+  {
+   "id": "emilyguitar:basic",
+   "name": "Emilyguitar basic",
+   "library": "emilyguitar",
+   "sfz": "Emilyguitar/emily_basic.sfz",
+   "kind": "melodic",
+   "tags": [
+    "guitar",
+    "electric",
+    "clean",
+    "emilyguitar"
+   ],
+   "description": "electric guitar, all samples incl. string mutes on release"
+  },
+  {
+   "id": "emilyguitar:clean",
+   "name": "Emilyguitar clean",
+   "library": "emilyguitar",
+   "sfz": "Emilyguitar/emily_clean.sfz",
+   "kind": "melodic",
+   "tags": [
+    "guitar",
+    "electric",
+    "clean",
+    "emilyguitar"
+   ],
+   "description": "electric guitar without release noises"
+  },
+  {
+   "id": "emilyguitar:three-voice",
+   "name": "Emilyguitar three voice",
+   "library": "emilyguitar",
+   "sfz": "Emilyguitar/emily_three_voice.sfz",
+   "kind": "melodic",
+   "tags": [
+    "guitar",
+    "electric",
+    "double",
+    "wide",
+    "emilyguitar"
+   ],
+   "description": "three round robins at once"
+  },
+  {
+   "id": "emilyguitar:five-voice",
+   "name": "Emilyguitar five voice",
+   "library": "emilyguitar",
+   "sfz": "Emilyguitar/emily_five_voice.sfz",
+   "kind": "melodic",
+   "tags": [
+    "guitar",
+    "electric",
+    "double",
+    "wide",
+    "emilyguitar"
+   ],
+   "description": "five voices at once"
+  },
+  {
+   "id": "emilyguitar:chords",
+   "name": "Emilyguitar chords",
+   "library": "emilyguitar",
+   "sfz": "Emilyguitar/emily_chords.sfz",
+   "kind": "melodic",
+   "tags": [
+    "guitar",
+    "electric",
+    "chords",
+    "power",
+    "emilyguitar"
+   ],
+   "description": "power, minor and major barre chords on key switches"
+  },
+  {
+   "id": "emilyguitar:chords-wide",
+   "name": "Emilyguitar chords wide",
+   "library": "emilyguitar",
+   "sfz": "Emilyguitar/emily_chords_wide.sfz",
+   "kind": "melodic",
+   "tags": [
+    "guitar",
+    "electric",
+    "chords",
+    "wide",
+    "stereo",
+    "emilyguitar"
+   ],
+   "description": "the chords with the strings spread in stereo"
+  },
+  {
+   "id": "fingerbass-yr:finger-bass",
+   "name": "Finger Bass YR",
+   "library": "fingerbass-yr",
+   "sfz": "FingerBassYR SFZ+WAV-20190930/FingerBassYR 20190930.sfz",
+   "kind": "melodic",
+   "tags": [
+    "bass",
+    "electric",
+    "finger",
+    "band"
+   ],
+   "description": "electric bass, fingers (Yamaha RBX)"
+  },
+  {
+   "id": "pickedbass-yr:picked-bass",
+   "name": "Picked Bass YR",
+   "library": "pickedbass-yr",
+   "sfz": "PickedBassYR SFZ+WAV-20190930/PickedBassYR 20190930.sfz",
+   "kind": "melodic",
+   "tags": [
+    "bass",
+    "electric",
+    "pick",
+    "picked",
+    "band",
+    "rock"
+   ],
+   "description": "electric bass, pick"
+  },
+  {
+   "id": "eguitar-fsbs:clean",
+   "name": "EGuitar FSBS clean",
+   "library": "eguitar-fsbs",
+   "sfz": "EGuitarFSBS-clean bridge small SFZ+WAV-20260807/EGuitarFSBS-clean bridge small 20260807.sfz",
+   "kind": "melodic",
+   "tags": [
+    "guitar",
+    "electric",
+    "clean",
+    "band"
+   ],
+   "description": "clean electric guitar, bridge pickup"
+  },
+  {
+   "id": "muldjordkit:kit",
+   "name": "MuldjordKit",
+   "library": "muldjordkit",
+   "sfz": "MuldjordKit SFZ+WAV-20201018/MuldjordKit 20201018.sfz",
+   "kind": "drums",
+   "tags": [
+    "drums",
+    "kit",
+    "acoustic",
+    "rock",
+    "band"
+   ],
+   "description": "acoustic drum kit (CC BY 4.0: credit required); 234 MB download"
+  },
+  {
+   "id": "worldpercussion:percussion",
+   "name": "World Percussion",
+   "library": "worldpercussion",
+   "sfz": "WorldPercussion SFZ+WAV-20200905/WorldPercussion 20200905.sfz",
+   "kind": "drums",
+   "tags": [
+    "percussion",
+    "latin",
+    "world",
+    "cajon",
+    "bongo",
+    "conga",
+    "shaker",
+    "tambourine",
+    "claves",
+    "darbuka"
+   ],
+   "description": "cajón, bongos, congas, shakers, tambourine, claves, castanets, maracas, darbuka on keys 48-71"
+  },
+  {
+   "id": "rockorgan:organ",
+   "name": "Rock Organ Emulation",
+   "library": "rockorgan",
+   "sfz": "**/*.sfz",
+   "kind": "melodic",
+   "tags": [
+    "organ",
+    "rock",
+    "tonewheel",
+    "hammond",
+    "keys"
+   ],
+   "description": "tonewheel organ (setBfree emulation)"
+  },
+  {
+   "id": "meta-steel-guitar:steel-guitar",
+   "name": "Meta Steel Guitar",
+   "library": "meta-steel-guitar",
+   "sfz": "meta-steel-guitar.sfz",
+   "kind": "melodic",
+   "tags": [
+    "guitar",
+    "acoustic",
+    "steel",
+    "folk",
+    "strum"
+   ],
+   "description": "acoustic steel-string guitar; 663 MB download"
   }
  ]
 }

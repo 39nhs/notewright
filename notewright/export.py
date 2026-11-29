@@ -64,11 +64,17 @@ def unity_folder(song, meta, folder: Path, name: str):
         if any("classId" not in t["plugin"] for t in mod_targets):
             mod["todo"] = "fill in each plugin's classId (`notewright plugins` on Windows lists them) and remove this key"
         (folder / f"{name}.plugin-mod.json").write_text(json.dumps(mod, indent=1, ensure_ascii=False), encoding="utf-8")
+    write_credits(meta, folder / "CREDITS.md")
+    return path
+
+
+def write_credits(meta, path):
+    """CREDITS.md: every instrument the song uses, with its license and the credit line it asks for."""
     lines = [f"# {meta['title']} — instruments", ""]
     for c in meta["credits"]:
         lines.append(f"- {c['instrument']} ({c['source']}): {c['license'] or 'license unknown'}" + (f" — {c['credit']}" if c["credit"] else ""))
-    (folder / "CREDITS.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    return path
+    Path(path).write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return Path(path)
 
 
 def musescore():

@@ -1,6 +1,7 @@
 """SFZ subset reader: <control>/<global>/<master>/<group>/<region> with sample, key/lokey/hikey/pitch_keycenter (numbers or
 note names), lovel/hivel, volume, tune, transpose, ampeg_attack/release, default_path, seq_length/seq_position,
-sw_* key switches (only the default articulation is kept), trigger (release triggers are skipped) and loop_mode=one_shot (the
+sw_* key switches (only the default articulation is kept), trigger (release triggers are skipped), controller-triggered
+regions (on_locc/on_hicc, lokey=-1: pedal noises, skipped) and loop_mode=one_shot (the
 sample plays to its end: a long release stands in, since the engine releases notes at their note-off)."""
 import re
 from pathlib import Path
@@ -34,7 +35,16 @@ def _key(value, default):
     return default if n is None else n
 
 
-def parse(path):
+def _cc_triggered(r):
+    """A region played by a controller (on_locc64=126: a sustain-pedal noise) or by no key at all (lokey=-1): not a note."""
+    if any(k.startswith(("on_locc", "on_hicc")) for k in r):
+        return True
+    return any(str(r.get(k, "")).strip() == "-1" for k in ("key", "lokey", "hikey"))
+
+
+def parse(path, skipped=None):
+    """Playable regions of an SFZ. skipped (a dict) counts what was left out ('release' triggers, 'controller' regions) and lists
+    their 'samples' as written."""
     path = Path(path)
     text = _strip_comments(path.read_text(encoding="utf-8", errors="replace"))
     control, scopes, regions = {}, {"global": {}, "master": {}, "group": {}}, []
@@ -57,7 +67,13 @@ def parse(path):
     default_switch = _key(defaults[0].get("sw_default"), None) if defaults else None
     result = []
     for r in regions:
-        if "sample" not in r or r.get("trigger", "attack") != "attack":
+        if "sample" not in r:
+            continue
+        why = "release" if r.get("trigger", "attack") != "attack" else "controller" if _cc_triggered(r) else None
+        if why:
+            if skipped is not None:
+                skipped[why] = skipped.get(why, 0) + 1
+                skipped.setdefault("samples", []).append(r["sample"].replace("\\", "/"))
             continue
         if "sw_last" in r and default_switch is not None and _key(r["sw_last"], None) != default_switch:
             continue

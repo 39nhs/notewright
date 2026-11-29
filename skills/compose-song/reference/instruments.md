@@ -34,11 +34,35 @@ mutes), harp, upright pianos, organ, glockenspiel, marimba, xylophone, tubular b
 Downloads are per sample from a pinned commit, one velocity layer (default 100) and the first round robin, so an instrument
 is typically 1–30 MB. `--all-layers` downloads everything but the engine still plays one layer per song.
 
+**Free sample instruments in the registry** (`instruments fetch <id>` or the id in a spec: downloaded once as an archive,
+checked against a pinned SHA-256 and unpacked into `~/.notewright/libraries/`; `.7z` archives need 7-Zip on the PATH or
+`pip install py7zr`). Say the download size before fetching a big one:
+
+| Id | Instrument | License | Download |
+|---|---|---|---|
+| `salamander:grand-piano` | Salamander Grand Piano V3 (Yamaha C5), A0–C8, 16 layers | **CC BY 3.0: credit "Salamander Grand Piano by Alexander Holm"** | 489 MB (archive.org) |
+| `fingerbass-yr:finger-bass`, `pickedbass-yr:picked-bass` | electric bass, fingers / pick | CC0 | 5 MB each |
+| `eguitar-fsbs:clean` | clean electric guitar, bridge pickup | CC0 | 5 MB |
+| `emilyguitar:basic`, `:clean`, `:three-voice`, `:five-voice`, `:chords`, `:chords-wide` | Karoryfer Emilyguitar (electric; chords on key switches) | CC0 | 103 MB |
+| `meta-steel-guitar:steel-guitar` | acoustic steel-string guitar (layers differ in tone) | CC0 | 663 MB |
+| `muldjordkit:kit` | acoustic drum kit | **CC BY 4.0: credit "MuldjordKit by Lars Muldjord / DrumGizmo team"** | 234 MB |
+| `worldpercussion:percussion` | cajón, bongos, congas, shakers, tambourine, claves, castanets, maracas, darbuka (keys 48–71) | CC0 | 9 MB |
+| `rockorgan:organ` | tonewheel organ (setBfree emulation) | CC0 | 13 MB (freepats.zenvoid.org) |
+
 **The user's computer** (`local:`):
 - **SFZ** instruments (any `.sfz` with WAV samples): key ranges, root keys, velocity layers, volume, envelopes and default
   key switch are read. FLAC/OGG samples are not supported: convert to WAV.
-- **Note-named WAV sets**: files whose names contain a note (`Piano_C4_mf.wav`, `strings-A#2.wav`) become one multi-sample
-  instrument per folder; velocity words (`pp`…`ff`, `v1`…) become layers.
+- **Note-named WAV sets**: files whose names contain a note (`Piano_C4_mf.wav`, `strings-A#2.wav`, `A0v1.wav`, `C4v16.wav`)
+  become one multi-sample instrument per folder; velocity words (`pp`…`ff`, `v1`…, the number after the note in `C4v16`) become
+  layers.
+- `scan` lists in `warnings` what it could not use: samples an SFZ names but that are missing (with the count and where it
+  looked; if the same file names sit elsewhere under the SFZ's folder, as when an archive unpacks one level off, it uses those
+  and says so), FLAC/OGG samples (convert to WAV), and pedal-noise regions played by a controller (`on_locc64`, skipped). WAVs an
+  SFZ names are never registered again as one-shots of their own.
+- **Licenses:** `scan` reads `LICENSE`/`README`/`COPYING` files next to an instrument and above it, and an SFZ's top comments,
+  for CC0, CC BY, CC BY-SA, CC BY-NC, GPL or MIT and a copyright or "by" line. Unknown stays "see the library's own license":
+  check it yourself before publishing. `check` warns when the song uses an instrument whose license asks for credit, and
+  `render --credits` writes `CREDITS.md` with every instrument's license and credit line.
 - **Drum one-shots**: files named like kick/snare/hat/clap/crash/ride/tom/shaker… become a kit on GM keys. One-shot kits (and
   SFZs with `loop_mode=one_shot` and no `ampeg_release`) get an 8 s release, so a cymbal on a 16th note still rings to its end;
   a track's `release` overrides it. There are no choke groups: an open hat is not cut by the closed one.

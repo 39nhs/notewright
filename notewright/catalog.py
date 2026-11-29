@@ -3,6 +3,7 @@ scanned from folders on this computer (SFZ files, note-named WAV sets, drum one-
 
 An instrument entry is a list of sample regions: {sample, lo, hi, key (root), lovel, hivel, volume dB, seq}. The engine plays
 one sample per part, so a song uses only the regions its notes need (see choose_regions)."""
+import hashlib
 import http.client
 import json
 import os
@@ -10,9 +11,11 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import urllib.parse
 import urllib.request
+import zipfile
 from pathlib import Path
 
 from . import paths, sfz, synthkit, wavinfo
@@ -202,22 +205,134 @@ def _layer(regions, velocity):
     return chosen
 
 
+def _safe_members(names, target):
+    root = target.resolve()
+    for name in names:
+        where = (root / name).resolve()
+        if where != root and root not in where.parents:
+            raise CatalogError(f"archive member '{name}' would land outside {root}: not unpacked")
+
+
+def _seven_zip(archive, target):
+    exe = next((shutil.which(x) for x in ("7z", "7zz", "7za") if shutil.which(x)), None)
+    if exe:
+        result = subprocess.run([exe, "x", "-y", f"-o{target}", str(archive)], capture_output=True, text=True, encoding="utf-8",
+                                errors="replace")
+        if result.returncode != 0:
+            raise CatalogError(f"7-Zip could not unpack {archive.name}: {(result.stderr or result.stdout).strip()[-500:]}")
+        return
+    try:
+        import py7zr
+    except ImportError:
+        raise CatalogError(f"{archive.name} is a .7z archive: install 7-Zip (7z on the PATH) or `pip install py7zr`, then fetch "
+                           "again") from None
+    with py7zr.SevenZipFile(archive) as z:
+        _safe_members(z.getnames(), target)
+        z.extractall(target)
+
+
+def _unpack(archive, target):
+    """Unpacks a .zip, .tar(.gz/.bz2/.xz) or .7z archive into target, refusing members that point outside it."""
+    name = archive.name.lower()
+    target.mkdir(parents=True, exist_ok=True)
+    if name.endswith(".zip"):
+        with zipfile.ZipFile(archive) as z:
+            _safe_members(z.namelist(), target)
+            z.extractall(target)
+    elif re.search(r"\.(tar(\.(gz|bz2|xz))?|tgz|tbz2|txz)$", name):
+        with tarfile.open(archive) as t:
+            members = [m for m in t.getmembers() if m.isfile() or m.isdir()]      # no links or devices
+            _safe_members([m.name for m in members], target)
+            t.extractall(target, members=members)
+    elif name.endswith(".7z"):
+        _seven_zip(archive, target)
+    else:
+        raise CatalogError(f"{archive.name}: unknown archive type (zip, tar.gz, tar.bz2, tar.xz, 7z)")
+
+
+def _sha256(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def _get_archive(library_id, library, quiet=False):
+    """A library shipped as one archive ("archive": {"url", "sha256", "size"}): downloaded once, checked, unpacked into the library
+    folder; the archive itself is deleted after unpacking. Returns the folder."""
+    spec = library["archive"]
+    folder = paths.home() / "libraries" / library_id
+    marker = folder / ".notewright-archive"
+    if marker.exists() and marker.read_text(encoding="utf-8").strip() == spec["sha256"]:
+        return folder
+    downloads = paths.home() / "downloads" / library_id
+    downloads.mkdir(parents=True, exist_ok=True)
+    archive = downloads / urllib.parse.unquote(spec["url"].rsplit("/", 1)[-1])
+    if not archive.exists() or archive.stat().st_size != spec.get("size", archive.stat().st_size):
+        if not quiet:
+            print(f"  {library_id}: downloading {spec.get('size', 0) / 1e6:.0f} MB once from {urllib.parse.urlsplit(spec['url']).netloc}"
+                  + (" (unpacks to more; it can take a while)" if spec.get("size", 0) > 100e6 else ""), file=sys.stderr)
+        try:
+            _download(spec["url"], archive)
+        except (OSError, http.client.HTTPException) as error:
+            raise CatalogError(f"could not download {library_id} from {spec['url']} ({error}). Download it yourself, put the file in "
+                               f"{downloads} and fetch again, or `instruments scan` the unpacked folder.") from error
+    found = _sha256(archive)
+    if found != spec["sha256"]:
+        archive.unlink()
+        raise CatalogError(f"{library_id}: the download's SHA-256 is {found}, not the pinned {spec['sha256']}: deleted it, not used")
+    partial = folder.with_name(library_id + ".partial")
+    shutil.rmtree(partial, ignore_errors=True)
+    _unpack(archive, partial)
+    shutil.rmtree(folder, ignore_errors=True)
+    partial.replace(folder)
+    marker.write_text(spec["sha256"] + "\n", encoding="utf-8")
+    archive.unlink()
+    return folder
+
+
+def _archive_sfz(folder, pattern, instrument_id):
+    """The SFZ an archive library entry names: a path, or a glob (the shortest match wins)."""
+    if "*" not in pattern:
+        return folder / pattern
+    matches = sorted(folder.glob(pattern), key=lambda p: (len(p.parts), len(p.name), str(p)))
+    if not matches:
+        raise CatalogError(f"{instrument_id}: no SFZ matching '{pattern}' in {folder}")
+    return matches[0]
+
+
 def fetch(instrument_id, velocity=100, all_layers=False, quiet=False):
-    """Downloads a registry instrument (its SFZ map and only the samples it needs) and installs it in the catalog."""
+    """Downloads a registry instrument (its SFZ map and only the samples it needs, or the library's archive once) and installs it in
+    the catalog."""
     entry = get(instrument_id)
     if entry["status"] == "installed":
         return entry
     library = registry()["libraries"][entry["library"]]
-    folder = paths.home() / "libraries" / entry["library"]
-    sfz_path = folder / entry["sfz"]
-    _get_files(entry["library"], folder, [entry["sfz"]], quiet=quiet)
-    regions = sfz.parse(sfz_path)
-    if not regions:
-        raise CatalogError(f"{instrument_id}: no playable regions in {entry['sfz']}")
-    keep = regions if all_layers else _layer(regions, velocity)
-    _get_files(entry["library"], folder.resolve(), [Path(r["sample"]).relative_to(folder.resolve()).as_posix() for r in keep],
-               label=instrument_id, quiet=quiet)
-    attack, release = sfz.envelope(keep)
+    if library.get("archive"):
+        folder = _get_archive(entry["library"], library, quiet=quiet)
+        sfz_path = _archive_sfz(folder, entry["sfz"], instrument_id)
+        regions = sfz.parse(sfz_path)
+        missing = [r for r in regions if not Path(r["sample"]).exists()]
+        if missing:
+            regions, _ = _relocate(regions, sfz_path, missing)
+            if any(not Path(r["sample"]).exists() for r in regions):
+                raise CatalogError(f"{instrument_id}: {sum(1 for r in regions if not Path(r['sample']).exists())} of {len(regions)} "
+                                   f"samples missing after unpacking (looked under {sfz_path.parent})")
+        if not regions:
+            raise CatalogError(f"{instrument_id}: no playable regions in {sfz_path.name}")
+        keep = regions if all_layers else _layer(regions, velocity)
+    else:
+        folder = paths.home() / "libraries" / entry["library"]
+        sfz_path = folder / entry["sfz"]
+        _get_files(entry["library"], folder, [entry["sfz"]], quiet=quiet)
+        regions = sfz.parse(sfz_path)
+        if not regions:
+            raise CatalogError(f"{instrument_id}: no playable regions in {entry['sfz']}")
+        keep = regions if all_layers else _layer(regions, velocity)
+        _get_files(entry["library"], folder.resolve(), [Path(r["sample"]).relative_to(folder.resolve()).as_posix() for r in keep],
+                   label=instrument_id, quiet=quiet)
+    attack, release = sfz.envelope(keep, sfz.ONE_SHOT_RELEASE if entry["kind"] == "drums" and library.get("archive") else .3)
     installed = {k: entry[k] for k in ("id", "name", "kind", "tags", "description")}
     installed.update(source=entry["library"], license=library["license"], credit=library.get("credit", ""),
                      attack=attack, release=release, regions=[{k: r[k] for k in ("sample", "lo", "hi", "key", "lovel", "hivel", "volume", "seq")} for r in keep])
@@ -233,10 +348,16 @@ def _slug(text):
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-") or "x"
 
 
+NOTE_LAYER_RE = re.compile(r"^([A-Ga-g](?:#{1,2}|b{1,2}|s)?-?\d)v(\d{1,3})$")      # A0v1, C4v16, F#3v1: note + layer
+
+
 def _note_in_name(stem):
     for token in re.split(r"[_\-\s.]+", stem):
         if NOTE_RE.match(token):
             return note_number(token)
+        m = NOTE_LAYER_RE.match(token)
+        if m:
+            return note_number(m.group(1))
     return None
 
 
@@ -244,9 +365,9 @@ def _velocity_in_name(stem):
     for token in re.split(r"[_\-\s.]+", stem.lower()):
         if token in VELOCITY_WORDS:
             return VELOCITY_WORDS[token]
-        m = re.fullmatch(r"(?:v|vel|dyn|layer)(\d{1,3})", token)
+        m = re.fullmatch(r"(?:v|vel|dyn|layer)(\d{1,3})", token) or NOTE_LAYER_RE.match(token)
         if m:
-            return int(m.group(1))
+            return int(m.group(m.lastindex))
     return 0
 
 
@@ -276,29 +397,132 @@ def _layer_by_rank(files):
     return ranges
 
 
-def scan(folder, library=None):
-    """Registers every instrument found under a folder on this computer. Returns the installed entries."""
+LICENSES = (    # (pattern, license name, needs credit), the first match wins
+    (r"\bCC[\s-]*BY[\s-]*SA[\s-]*(\d\.\d)|Attribution[\s-]*Share\s*Alike\s*(\d\.\d)", "CC BY-SA {}", True),
+    (r"\bCC[\s-]*BY[\s-]*NC[^\n]*?(\d\.\d)|Attribution[\s-]*Non\s*Commercial[^\n]*?(\d\.\d)", "CC BY-NC {}", True),
+    (r"\bCC[\s-]*BY[\s-]*(\d\.\d)|Creative Commons Attribution\s*(\d\.\d)|Attribution\s+(\d\.\d)\s+International", "CC BY {}", True),
+    (r"\bCC[\s-]*0\b|CC0|Creative Commons Zero|public domain dedication|\bpublic domain\b", "CC0 1.0", False),
+    (r"GNU GENERAL PUBLIC LICENSE[\s\S]{0,200}?Version (\d)", "GPL-{}.0", True),
+    (r"\bGPL[\s-]*v?(\d)", "GPL-{}.0", True),
+    (r"\bMIT License\b|Permission is hereby granted, free of charge", "MIT", True),
+)
+UNKNOWN_LICENSE = "see the library's own license"
+
+
+def _license_texts(path, root):
+    """(license files, other notes) that may state an instrument's license and author: LICENSE/COPYING files and README/CREDITS
+    files next to it and in the folders above it up to the scanned folder, and the comment lines at the top of an SFZ."""
+    licenses, notes = [], []
+    if path.suffix.lower() == ".sfz":
+        head = path.read_text(encoding="utf-8", errors="replace")[:4000]
+        notes.append("\n".join(l.strip().lstrip("/").strip() for l in head.splitlines() if l.strip().startswith("//")))
+    folder = path.parent if path.is_file() else path
+    while True:
+        for f in sorted(folder.iterdir()) if folder.is_dir() else []:
+            if f.is_file() and f.stat().st_size < 200_000:
+                if re.match(r"(licen[cs]e|copying)", f.name, re.I):
+                    licenses.append(f.read_text(encoding="utf-8", errors="replace"))
+                elif re.match(r"(readme|credits?|about)", f.name, re.I):
+                    notes.append(f.read_text(encoding="utf-8", errors="replace"))
+        if folder == root or root not in folder.parents:
+            break
+        folder = folder.parent
+    return "\n".join(licenses), "\n".join(notes)
+
+
+CREDIT_PATTERNS = (r"^\s*author\s*:\s*", r"\b(?:created|made|recorded|sampled|programmed|mapped|performed)\s+by\s+",
+                   r"\bcopyright\s*(?:\(c\)|©)?\s*(?:\d{4}(?:\s*[-–,]\s*\d{4})*)?\s*")
+
+
+def _credit(text, patterns=CREDIT_PATTERNS):
+    """The author named in a README or SFZ comment ("Author: X", "recorded by X", "Copyright 2014 X"), or ""."""
+    for pattern in patterns:
+        m = re.search(pattern + r"([^\n<>;(]{3,80})", text, re.I | re.M)
+        if m:
+            name = re.split(r"(?<=[a-z]{2})\.\s|\s+(?:from|with|for|under|and is|is)\s|,\s", m.group(1))[0]
+            name = name.strip(" .,:-")
+            if len(name) >= 3 and name[0].isupper() and not re.search(r"rights|license|work", name, re.I):
+                return name
+    return ""
+
+
+def _license(path, root):
+    """(license, credit, needs credit) read from the files near an instrument; (UNKNOWN_LICENSE, credit, False) when nothing says.
+    A LICENSE file wins over what a README says (a README may name the license of an image or of an original it was made from)."""
+    licenses, notes = _license_texts(path, root)
+    credit = _credit(notes) or _credit(licenses, CREDIT_PATTERNS[-1:])      # a LICENSE file's own copyright line
+    for text in (licenses, notes):
+        for pattern, name, attribution in LICENSES:
+            m = re.search(pattern, text, re.I)
+            if m:
+                version = next((g for g in m.groups() if g), "") if m.groups() else ""
+                return (name.format(version).strip() if "{}" in name else name), credit, attribution
+    return UNKNOWN_LICENSE, credit, False
+
+
+def _relocate(regions, sfz_path, missing):
+    """Samples an SFZ names that are not where it says: look for the same file names under the SFZ's folder. If every missing one
+    is found exactly once, use those files (the SFZ itself is not changed). Returns (regions, folder used or None)."""
+    wanted = {Path(r["sample"]).name.lower() for r in missing}
+    seen = {}
+    for f in sfz_path.parent.rglob("*"):
+        if f.is_file() and f.name.lower() in wanted:
+            seen.setdefault(f.name.lower(), []).append(f.resolve())
+    if not all(len(seen.get(n, [])) == 1 for n in wanted):
+        return regions, None
+    moved = [dict(r, sample=str(seen[Path(r["sample"]).name.lower()][0])) if r in missing else r for r in regions]
+    return moved, seen[next(iter(wanted))][0].parent
+
+
+def scan(folder, library=None, warnings=None):
+    """Registers every instrument found under a folder on this computer. Returns the installed entries; warnings (a list) gets
+    what could not be used and why (samples an SFZ names but that are missing, FLAC/OGG samples, pedal regions left out)."""
     folder = Path(folder).expanduser().resolve()
     if not folder.is_dir():
         raise CatalogError(f"not a folder: {folder}")
+    warnings = warnings if warnings is not None else []
     library = _slug(library or folder.name)
-    found, used = [], set()
+    found, used, intended = [], set(), {}
     # 1) SFZ instruments
     for path in sorted(folder.rglob("*.sfz")):
+        skipped = {}
         try:
-            regions = [r for r in sfz.parse(path) if Path(r["sample"]).exists() and Path(r["sample"]).suffix.lower() == ".wav"]
+            parsed = sfz.parse(path, skipped)
         except Exception as error:  # keep scanning
-            print(f"  skipped {path}: {error}", file=sys.stderr)
+            warnings.append(f"{path.relative_to(folder)}: not read ({error})")
             continue
+        intended.setdefault(path.parent, set()).update(
+            [Path(r["sample"]).name.lower() for r in parsed] + [Path(x).name.lower() for x in skipped.get("samples", [])])
+        if not parsed:
+            continue
+        name = path.relative_to(folder)
+        if skipped.get("controller"):
+            warnings.append(f"{name}: {skipped['controller']} regions played by a controller (pedal noises) left out")
+        other = [r for r in parsed if Path(r["sample"]).suffix.lower() != ".wav"]
+        if other:
+            kinds = "/".join(sorted({Path(r["sample"]).suffix.lstrip(".").upper() for r in other}))
+            warnings.append(f"{name}: {len(other)} {kinds} samples skipped: only WAV is read, convert them to WAV")
+        wav = [r for r in parsed if Path(r["sample"]).suffix.lower() == ".wav"]
+        missing = [r for r in wav if not Path(r["sample"]).exists()]
+        if missing:
+            wav, moved_to = _relocate(wav, path, missing)
+            if moved_to:
+                warnings.append(f"{name}: its samples are not under {Path(missing[0]['sample']).parent}; using the same files found "
+                                f"in {moved_to}")
+        regions = [r for r in wav if Path(r["sample"]).exists()]
+        if len(regions) < len(wav):
+            looked = Path(next(r for r in wav if not Path(r["sample"]).exists())["sample"]).parent
+            warnings.append(f"{name}: {len(regions)} of {len(wav)} samples found (looked under {looked})")
         if not regions:
             continue
         used.update(r["sample"] for r in regions)
         drums = all(r["lo"] == r["hi"] for r in regions) and len({r["lo"] for r in regions}) > 3 and \
             any(k in path.stem.lower() for k in ("drum", "kit", "perc"))
         attack, release = sfz.envelope(regions, sfz.ONE_SHOT_RELEASE if drums else .3)
+        license, credit, _ = _license(path, folder)
         found.append({"id": f"local:{library}/{_slug(path.stem)}", "name": path.stem, "kind": "drums" if drums else "melodic",
                       "source": "local", "path": str(path), "tags": _words(path.stem) + _words(path.parent.name),
-                      "description": f"SFZ {path.relative_to(folder)}", "license": "see the library's own license",
+                      "description": f"SFZ {path.relative_to(folder)}", "license": license, "credit": credit,
                       "attack": attack, "release": release,
                       "regions": [{k: r[k] for k in ("sample", "lo", "hi", "key", "lovel", "hivel", "volume", "seq")} for r in regions]})
     # 2) a graze Instruments~ library (sessions/*.json + samples/)
@@ -319,6 +543,8 @@ def scan(folder, library=None):
     for path in sorted(folder.rglob("*.wav")):
         if str(path.resolve()) in used:
             continue
+        if any(path.name.lower() in names and (parent == path.parent or parent in path.parents) for parent, names in intended.items()):
+            continue                     # a sample an SFZ above it names: part of that instrument, not a one-shot of its own
         try:
             wavinfo.info(path)
         except ValueError:
@@ -339,9 +565,10 @@ def scan(folder, library=None):
                 regions.append({"sample": str(f.resolve()), "lo": lo, "hi": hi, "key": key, "lovel": ranges[vel][0],
                                 "hivel": ranges[vel][1], "volume": 0, "seq": rr})
             name = parent.name if parent != folder else folder.name
+            license, credit, _ = _license(parent, folder)
             found.append({"id": f"local:{library}/{_slug(str(parent.relative_to(folder)) if parent != folder else name)}", "name": name,
                           "kind": "melodic", "source": "local", "tags": tag_words, "description": f"{len(keys)} pitched samples in {parent}",
-                          "license": "see the library's own license", "attack": .005, "release": .3, "regions": regions})
+                          "license": license, "credit": credit, "attack": .005, "release": .3, "regions": regions})
             continue
         drums = [(f, _drum_in_name(f.stem)) for f in files]
         kit = {}
@@ -349,8 +576,9 @@ def scan(folder, library=None):
             if key is not None and key not in kit:
                 kit[key] = f
         if len(kit) >= 2:
+            license, credit, _ = _license(parent, folder)
             found.append({"id": f"local:{library}/{_slug(parent.name)}-kit", "name": parent.name + " kit", "kind": "drums", "source": "local",
-                          "tags": tag_words + ["drums", "kit"], "description": f"drum kit from {parent}", "license": "see the library's own license",
+                          "tags": tag_words + ["drums", "kit"], "description": f"drum kit from {parent}", "license": license, "credit": credit,
                           "attack": .001, "release": sfz.ONE_SHOT_RELEASE,           # one-shots ring to their end
                           "regions": [{"sample": str(f.resolve()), "lo": k, "hi": k, "key": k, "lovel": 0, "hivel": 127, "volume": 0, "seq": 1}
                                       for k, f in sorted(kit.items())]})
