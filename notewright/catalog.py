@@ -302,12 +302,14 @@ def _archive_sfz(folder, pattern, instrument_id):
     return matches[0]
 
 
-def fetch(instrument_id, velocity=100, all_layers=False, quiet=False):
+def fetch(instrument_id, velocity=100, all_layers=False, quiet=False, refresh=False):
     """Downloads a registry instrument (its SFZ map and only the samples it needs, or the library's archive once) and installs it in
     the catalog."""
     entry = get(instrument_id)
-    if entry["status"] == "installed":
+    if entry["status"] == "installed" and not refresh:
         return entry
+    if refresh:
+        entry = next(dict(e, status="available", source=e["library"]) for e in registry()["instruments"] if e["id"] == instrument_id)
     library = registry()["libraries"][entry["library"]]
     if library.get("archive"):
         folder = _get_archive(entry["library"], library, quiet=quiet)
@@ -332,9 +334,16 @@ def fetch(instrument_id, velocity=100, all_layers=False, quiet=False):
         keep = regions if all_layers else _layer(regions, velocity)
         _get_files(entry["library"], folder.resolve(), [Path(r["sample"]).relative_to(folder.resolve()).as_posix() for r in keep],
                    label=instrument_id, quiet=quiet)
+    notes = []
+    keep = _converted(keep, instrument_id, notes)
+    if not quiet:
+        for note in notes:
+            print(f"  {note}", file=sys.stderr)
+    if not keep:
+        raise CatalogError(f"{instrument_id}: " + "; ".join(notes))
     attack, release = sfz.envelope(keep, sfz.ONE_SHOT_RELEASE if entry["kind"] == "drums" and library.get("archive") else .3)
     installed = {k: entry[k] for k in ("id", "name", "kind", "tags", "description")}
-    installed.update(source=entry["library"], license=library["license"], credit=library.get("credit", ""),
+    installed.update(source=entry["library"], license=library["license"], credit=library.get("credit", ""), allLayers=bool(all_layers),
                      attack=attack, release=release, regions=[{k: r[k] for k in ("sample", "lo", "hi", "key", "lovel", "hivel", "volume", "seq")} for r in keep])
     catalog = load()
     catalog["instruments"][instrument_id] = installed
@@ -460,6 +469,65 @@ def _license(path, root):
     return UNKNOWN_LICENSE, credit, False
 
 
+CONVERTIBLE = (".flac", ".ogg", ".oga")
+
+
+def _as_wav(source, quiet=True):
+    """A FLAC/OGG sample as a WAV the engine reads, converted once into ~/.notewright/converted/ (the original is not touched; the
+    rate stays, FLAC keeps its bit depth, OGG becomes 24-bit). Uses the soundfile package, else ffmpeg; None when neither exists."""
+    source = Path(source)
+    folder = paths.home() / "converted" / hashlib.sha1(str(source.resolve().parent).encode("utf-8")).hexdigest()[:16]
+    target = folder / (source.stem + ".wav")
+    if target.exists() and target.stat().st_mtime >= source.stat().st_mtime:
+        return target
+    folder.mkdir(parents=True, exist_ok=True)
+    temp = target.with_suffix(".part.wav")
+    try:
+        import soundfile
+        info = soundfile.info(str(source))
+        data, rate = soundfile.read(str(source), dtype="float32", always_2d=True)
+        soundfile.write(str(temp), data, rate, subtype="PCM_16" if info.subtype in ("PCM_16", "PCM_S8", "PCM_U8") else "PCM_24")
+    except ImportError:
+        ffmpeg = shutil.which("ffmpeg")
+        if not ffmpeg:
+            return None
+        bits = "16"
+        probe = shutil.which("ffprobe")
+        if probe:
+            out = subprocess.run([probe, "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=bits_per_raw_sample,sample_fmt",
+                                  "-of", "csv=p=0", str(source)], capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
+            bits = "16" if out.strip().startswith(("16", "s16")) or ",s16" in out else "24"
+        result = subprocess.run([ffmpeg, "-v", "error", "-y", "-i", str(source), "-c:a", f"pcm_s{bits}le", str(temp)],
+                                capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if result.returncode != 0:
+            raise CatalogError(f"ffmpeg could not convert {source.name}: {result.stderr.strip()[-300:]}")
+    temp.replace(target)
+    return target
+
+
+def _converted(regions, label, warnings):
+    """Regions whose FLAC/OGG samples were converted to WAV; the others are left out with a warning when no decoder exists."""
+    other = [r for r in regions if Path(r["sample"]).suffix.lower() in CONVERTIBLE and Path(r["sample"]).exists()]
+    if not other:
+        return regions
+    done, failed = {}, False
+    for r in other:
+        if r["sample"] in done:
+            continue
+        wav = _as_wav(r["sample"])
+        if wav is None:
+            failed = True
+            break
+        done[r["sample"]] = str(wav)
+    if failed:
+        kinds = "/".join(sorted({Path(r["sample"]).suffix.lstrip(".").upper() for r in other}))
+        warnings.append(f"{label}: {len(other)} {kinds} samples skipped: `pip install soundfile` (or install ffmpeg) and scan again, "
+                        "or convert them to WAV")
+        return [r for r in regions if r not in other]
+    warnings.append(f"{label}: {len(done)} FLAC/OGG samples converted to WAV in {paths.home() / 'converted'}")
+    return [dict(r, sample=done.get(r["sample"], r["sample"])) for r in regions]
+
+
 def _relocate(regions, sfz_path, missing):
     """Samples an SFZ names that are not where it says: look for the same file names under the SFZ's folder. If every missing one
     is found exactly once, use those files (the SFZ itself is not changed). Returns (regions, folder used or None)."""
@@ -483,8 +551,17 @@ def scan(folder, library=None, warnings=None):
     warnings = warnings if warnings is not None else []
     library = _slug(library or folder.name)
     found, used, intended = [], set(), {}
-    # 1) SFZ instruments
-    for path in sorted(folder.rglob("*.sfz")):
+    # 1) SFZ instruments (not the files other SFZs #include: they are parts of those)
+    sfz_files = sorted(folder.rglob("*.sfz"))
+    pulled_in = set()
+    for path in sfz_files:
+        try:
+            pulled_in |= sfz.includes(path)
+        except (OSError, ValueError):
+            pass
+    for path in sfz_files:
+        if path.resolve() in pulled_in:
+            continue
         skipped = {}
         try:
             parsed = sfz.parse(path, skipped)
@@ -498,21 +575,22 @@ def scan(folder, library=None, warnings=None):
         name = path.relative_to(folder)
         if skipped.get("controller"):
             warnings.append(f"{name}: {skipped['controller']} regions played by a controller (pedal noises) left out")
-        other = [r for r in parsed if Path(r["sample"]).suffix.lower() != ".wav"]
+        other = [r for r in parsed if Path(r["sample"]).suffix.lower() not in (".wav",) + CONVERTIBLE]
         if other:
-            kinds = "/".join(sorted({Path(r["sample"]).suffix.lstrip(".").upper() for r in other}))
-            warnings.append(f"{name}: {len(other)} {kinds} samples skipped: only WAV is read, convert them to WAV")
-        wav = [r for r in parsed if Path(r["sample"]).suffix.lower() == ".wav"]
+            kinds = "/".join(sorted({Path(r["sample"]).suffix.lstrip(".").upper() or "?" for r in other}))
+            warnings.append(f"{name}: {len(other)} {kinds} samples skipped: only WAV, FLAC and OGG are read")
+        wav = [r for r in parsed if Path(r["sample"]).suffix.lower() in (".wav",) + CONVERTIBLE]
         missing = [r for r in wav if not Path(r["sample"]).exists()]
         if missing:
             wav, moved_to = _relocate(wav, path, missing)
             if moved_to:
                 warnings.append(f"{name}: its samples are not under {Path(missing[0]['sample']).parent}; using the same files found "
                                 f"in {moved_to}")
-        regions = [r for r in wav if Path(r["sample"]).exists()]
-        if len(regions) < len(wav):
+        found_here = [r for r in wav if Path(r["sample"]).exists()]
+        if len(found_here) < len(wav):
             looked = Path(next(r for r in wav if not Path(r["sample"]).exists())["sample"]).parent
-            warnings.append(f"{name}: {len(regions)} of {len(wav)} samples found (looked under {looked})")
+            warnings.append(f"{name}: {len(found_here)} of {len(wav)} samples found (looked under {looked})")
+        regions = _converted(found_here, str(name), warnings)
         if not regions:
             continue
         used.update(r["sample"] for r in regions)
@@ -625,6 +703,9 @@ def resolve(use, auto_fetch=True):
     ref = options.get("use") or ("find:" + options["find"] if "find" in options else None)
     if not ref:
         raise CatalogError(f"instrument needs 'use' or 'find': {use}")
+    layers = options.get("layers")
+    if layers not in (None, "one", "all"):
+        raise CatalogError('"layers" is "all" (every velocity layer: soft notes play the soft recordings) or "one" (the default)')
     kind = options.get("kind")
     if ref.startswith("find:"):
         hits = find(ref[5:], kind=kind, limit=1)
@@ -652,13 +733,27 @@ def resolve(use, auto_fetch=True):
         if not auto_fetch:
             raise CatalogError(f"'{ref}' is not downloaded yet (run: instruments fetch {ref})")
         print(f"downloading {ref} ...", file=sys.stderr)
-        entry = fetch(ref, velocity=int(options.get("velocity", 100)))
+        entry = fetch(ref, velocity=int(options.get("velocity", 100)), all_layers=layers == "all")
+    elif layers == "all" and entry.get("source") in registry()["libraries"] and not entry.get("allLayers"):
+        if not auto_fetch:
+            raise CatalogError(f"'{ref}' was downloaded with one velocity layer (run: instruments fetch {ref} --all-layers)")
+        print(f"downloading every velocity layer of {ref} ...", file=sys.stderr)
+        entry = fetch(ref, all_layers=True, refresh=True)
     for r in entry["regions"]:
         if r["sample"].startswith(str(synthkit.folder())):
             synthkit.ensure(Path(r["sample"]))
-    return entry
+    return dict(entry, layers="all") if layers == "all" else entry
 
 
-def choose_regions(entry, velocity=100):
-    """One region per key zone (velocity layer nearest the target, first round robin), sorted by key."""
-    return sorted(_layer(entry["regions"], velocity), key=lambda r: (r["lo"], r["key"]))
+def choose_regions(entry, velocity=100, layers=False):
+    """One region per key zone (velocity layer nearest the target, first round robin), sorted by key; with layers, every velocity
+    layer of each zone (first round robin)."""
+    if not layers:
+        return sorted(_layer(entry["regions"], velocity), key=lambda r: (r["lo"], r["key"]))
+    first = {}
+    for r in entry["regions"]:
+        first.setdefault((r["lo"], r["hi"], r["lovel"], r["hivel"]), r if r.get("seq", 1) == 1 else None)
+        if first[(r["lo"], r["hi"], r["lovel"], r["hivel"])] is None and r.get("seq", 1) == 1:
+            first[(r["lo"], r["hi"], r["lovel"], r["hivel"])] = r
+    chosen = [r or next(x for x in entry["regions"] if (x["lo"], x["hi"], x["lovel"], x["hivel"]) == k) for k, r in first.items()]
+    return sorted(chosen, key=lambda r: (r["lo"], r["key"], r["lovel"]))

@@ -56,6 +56,7 @@ Their values (and the values below) are format samples: take tempo, key, meter, 
 | `"sfz:/path/inst.sfz"` | an SFZ instrument file directly |
 | `"dir:/path/folder"` | scan a folder and use the first instrument found |
 | `{"use": "...", "velocity": 60, "kind": "drums"}` | dict form: `velocity` picks the sample layer (1-127, default 100); `kind` filters `find:` |
+| `{"use": "...", "layers": "all"}` | every velocity layer (V3 melodic tracks): soft notes play the soft recordings; default `"one"` |
 | `{"synthPreset": "Acid bass"}` | the engine's built-in synth (V3), a preset: `Init`, `Saw lead`, `Square lead`, `Pluck`, `Warm pad`, `Sub bass`, `Acid bass`, `Brass`, `Bell keys`, `Noise sweep`, `Jazz organ`, `Jazz organ perc`, `Rock organ`, `Gospel organ`, `FM e-piano`, `FM bell`, `FM bass`, `Wavetable pad`, `Wavetable vox` |
 | `{"synth": {"Osc1Wave": "Saw", "CutoffHz": 1200, ...}}` | the built-in synth with your own settings (C# field names of `MusicSynthSettings`: oscillators incl. `Organ` drawbars, `Fm`, `Wavetable`; filter and envelopes, two LFOs, mod matrix, unison); optional `"wavetable": "table.wav"` |
 | `{"vst3": "Surge XT", ...}` | **Windows x64 only**: an installed VST3 instrument (V3); see [VST3 plugins](#vst3-plugins-windows-x64-only) |
