@@ -104,20 +104,44 @@ namespace Graze.Presentation.Audio
             [Range(-24, 24)] public float GainDb;
         }
 
-        /// <summary>Mono PCM of a preloaded clip (main thread).</summary>
-        static float[] Mono(AudioClip sample, string owner)
+        /// <summary>
+        /// Mono PCM of a preloaded clip (main thread). Read once per clip and kept with it: a song compiles once per render pass (the mix,
+        /// then every stem), and each compile used to read and copy every sample again. The array is shared: callers never write into
+        /// it (instruments copy what they keep).
+        /// </summary>
+        static float[] Mono(AudioClip sample, string owner) => Decoded(sample, owner).Mono;
+
+        sealed class DecodedSample
+        {
+            public int Samples, Channels, Frequency;
+            public float[] Mono;
+            public MusicInstrument Region; // the audio-region instrument of this clip (immutable: shared by every compile)
+        }
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<AudioClip, DecodedSample> decoded = new System.Runtime.CompilerServices.ConditionalWeakTable<AudioClip, DecodedSample>();
+
+        static DecodedSample Decoded(AudioClip sample, string owner)
         {
             if (sample.loadType != AudioClipLoadType.DecompressOnLoad)
                 throw new InvalidOperationException(owner + ": sample must use Decompress On Load.");
             if (sample.loadState != AudioDataLoadState.Loaded)
                 throw new InvalidOperationException(owner + ": preload the sample before compiling the cue.");
+            if (decoded.TryGetValue(sample, out var kept) && kept.Samples == sample.samples && kept.Channels == sample.channels && kept.Frequency == sample.frequency) return kept;
             var pcm = new float[sample.samples * sample.channels];
             if (!sample.GetData(pcm, 0)) throw new InvalidOperationException("Cannot read sample: " + sample.name);
-            var mono = new float[sample.samples];
-            for (int frame = 0; frame < mono.Length; frame++)
-                for (int channel = 0; channel < sample.channels; channel++) mono[frame] += pcm[frame * sample.channels + channel] / sample.channels;
-            return mono;
+            var mono = pcm; // already one channel: no second copy
+            if (sample.channels > 1)
+            {
+                mono = new float[sample.samples];
+                for (int frame = 0; frame < mono.Length; frame++)
+                    for (int channel = 0; channel < sample.channels; channel++) mono[frame] += pcm[frame * sample.channels + channel] / sample.channels;
+            }
+            var entry = new DecodedSample { Samples = sample.samples, Channels = sample.channels, Frequency = sample.frequency, Mono = mono };
+            lock (decoded) { decoded.Remove(sample); decoded.Add(sample, entry); } // stems compile on several threads: the same samples either way
+            return entry;
         }
+
+        /// <summary>Call after rewriting a clip's samples in place (<c>AudioClip.SetData</c>): compiles keep each clip's samples as first read.</summary>
+        public static void SampleChanged(AudioClip clip) { if (!ReferenceEquals(clip, null)) lock (decoded) decoded.Remove(clip); }
 
         [Tooltip("Sound-rendering version this song was approved with. 0 = recorded before versioning (plays as V1). Upgrading can change the sound.")]
         public int PlaybackVersion;
@@ -228,8 +252,21 @@ namespace Graze.Presentation.Audio
                 int output; MusicSend[] sends;
                 try { output = MusicRouting.CompileTrack(p.Output, p.Sends, busIndex, p.Name, out sends, LoopBeats); }
                 catch (ArgumentException e) { throw new InvalidOperationException(e.Message); }
-                parts[i] = new MusicPart(p.Layer, instrument, p.Mute || (solo && !p.Solo) ? 0 : p.Gain, string.IsNullOrWhiteSpace(p.InstrumentId) ? p.Name : p.InstrumentId, WithRegions(PlayedNotes(p), p, version, out var regionSegments), p.Pan, p.PlaybackVersion, p.GlideSeconds, p.DriveDb, p.DriveMode,
-                    p.TrackEffects ? (p.Effects ?? new MusicMixerSettings()).Compile() : null, CompileAutomation(Modulated(p, out var followers), p.Name, false), output, sends,
+                // A silent track (muted, or outside the solo of a stem pass) plays nothing: its audio clips are not read and its effect chain
+                // is not run (each stem pass ran every other track's reverbs and compressors over the whole song). Its lanes are still
+                // checked against the chain as if it sounded, so a song is valid or not whatever is muted.
+                bool silent = p.Mute || (solo && !p.Solo);
+                MusicRegionSegment[] regionSegments = null;
+                var trackEffects = p.TrackEffects && !silent ? (p.Effects ?? new MusicMixerSettings()).Compile() : null;
+                var trackLanes = CompileAutomation(Modulated(p, out var followers), p.Name, false);
+                if (silent && p.TrackEffects && trackLanes != null)
+                {
+                    try { MusicAutomation.ByTarget(trackLanes, (p.Effects ?? new MusicMixerSettings()).Compile(), "Music part " + (string.IsNullOrWhiteSpace(p.InstrumentId) ? p.Name : p.InstrumentId), false); }
+                    catch (ArgumentException e) { throw new InvalidOperationException(e.Message); }
+                    trackLanes = trackLanes.Where(l => l == null || !MusicAutomation.IsEffect(l.Target)).ToArray();
+                }
+                parts[i] = new MusicPart(p.Layer, instrument, silent ? 0 : p.Gain, string.IsNullOrWhiteSpace(p.InstrumentId) ? p.Name : p.InstrumentId, silent ? PlayedNotes(p) : WithRegions(PlayedNotes(p), p, version, out regionSegments), p.Pan, p.PlaybackVersion, p.GlideSeconds, p.DriveDb, p.DriveMode,
+                    trackEffects, trackLanes, output, sends,
                     p.StretchBpm, (p.StretchGrainMs > 0 ? p.StretchGrainMs : 60) / 1000.0);
                 parts[i].Followers = followers;
                 parts[i].Regions = regionSegments;
@@ -302,11 +339,10 @@ namespace Graze.Presentation.Audio
             if (p.Regions == null || p.Regions.Length == 0 || version < MusicPlaybackVersion.V3 || (p.PlaybackVersion > 0 && p.PlaybackVersion < MusicPlaybackVersion.V3)) return notes;
             try { MusicAudioRegions.Validate(p, LoopBeats); }
             catch (ArgumentException e) { throw new InvalidOperationException(p.Name + ": " + e.Message); }
-            var cache = new System.Collections.Generic.Dictionary<AudioClip, MusicInstrument>();
             segments = MusicAudioRegions.Compile(p, LoopBeats, clip =>
             {
-                if (!cache.TryGetValue(clip, out var instrument)) cache[clip] = instrument = new MusicInstrument(Mono(clip, p.Name + " region"), clip.frequency, 60, .0005, .01);
-                return instrument;
+                var kept = Decoded(clip, p.Name + " region");
+                lock (kept) return kept.Region ?? (kept.Region = new MusicInstrument(kept.Mono, clip.frequency, 60, .0005, .01)); // made once per clip (it copies the take)
             }, out var hidden);
             return hidden.Length == 0 ? notes : notes.Concat(hidden).ToArray();
         }
