@@ -449,7 +449,7 @@ class Render(unittest.TestCase):
                 code = cli.main(["render", str(spec_path), "--stems", "--no-score", "--tail", "0.5"])
             result = json.loads(buffer.getvalue())
             self.assertEqual(code, 0, result)
-            self.assertTrue(result["files"]["wav"].startswith(str(folder)), result["files"]["wav"])
+            self.assertIn(name, Path(result["files"]["wav"]).parts, result["files"]["wav"])   # (Windows may shorten temp paths)
             results.append(result)
         plain, korean = results
         self.assertEqual(Path(plain["files"]["wav"]).read_bytes(), Path(korean["files"]["wav"]).read_bytes())
