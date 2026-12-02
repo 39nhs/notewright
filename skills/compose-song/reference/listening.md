@@ -72,7 +72,8 @@ into the plan table (songwriting.md), and borrow as songwriting.md allows.
 
 ## Sound effects and one-shots
 
-A file shorter than 8 seconds without a steady beat is a `sound`: `envelope` (start, peak, `attackMs` in 2 ms steps, `decay20Seconds`
+A long file without a beat (ambient, rubato) is still music: `tempo.confidence` is low, and without any pulse the bars are
+2-second slots (`tempo.note` says so). A file shorter than 8 seconds without a steady beat is a `sound`: `envelope` (start, peak, `attackMs` in 2 ms steps, `decay20Seconds`
 to 20 dB down, `tailSeconds` to 40 dB down, `crestDb`), `tone` (sharpness, brightness, noisiness, tonal, width, bands), `pitch`
 (the main note) and findings (soft or instant attack, long tail, little low end, piercing or dull, peaky). Judge them against
 the use the user names: a UI click should be short and light, an impact needs a transient and low end, an ambience a long tail.

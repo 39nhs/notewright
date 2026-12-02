@@ -107,9 +107,13 @@ def analyze(wav, *, meta=None, seconds_at=None, start_beat=0.0, stems_dir=None, 
 
     # what kind of audio: a song (bars and sections) or a sound (envelope and timbre)
     steady = detected and detected["confidence"] >= .3
-    if meta is None and (seconds < SOUND_SECONDS or not steady):
+    if meta is None and seconds < SOUND_SECONDS and not steady:
         summary = _sound(raw, index, wav)
         return summary, dict(summary, frames=frames, onsets=raw["onsets"], notes=raw["notes"])
+    if meta is None and not detected:
+        # long but no pulse to follow (ambient, rubato): bars of 2 s so sections and chords can still be placed in time
+        detected = {"bpm": 120.0, "confidence": 0.0, "drift": 0.0, "downbeatIndex": 0,
+                    "beatSeconds": [i * .5 for i in range(int(seconds / .5) + 2)]}
 
     # ---- grid and bars
     notes_detected = [dict(zip(raw["noteFields"], n)) for n in raw["notes"]]
@@ -145,7 +149,9 @@ def analyze(wav, *, meta=None, seconds_at=None, start_beat=0.0, stems_dir=None, 
             tempo["detectedBpm"] = detected["detectedBpm"]
             tempo["confidence"] = 1.0            # the user's tempo; "onBeat" says how many onsets fall on it
             tempo["onBeat"] = detected["confidence"]
-        if detected["confidence"] < .5 and not detected.get("given"):
+        if detected["confidence"] == 0 and not detected.get("given"):
+            tempo["note"] = "no beat found (free time or no rhythm part): bars are 2-second slots, not the music's bars; give --bpm if it has one"
+        elif detected["confidence"] < .5 and not detected.get("given"):
             tempo["note"] = "the beat is a guess (low confidence): bar numbers and the score's rhythm may be off; give --bpm or check by ear"
     numbers = list(range(1, len(bar_starts))) if meta is not None else [int(round(b / per_bar)) + 1 for b in bar_starts[:-1]]
     bars = _bars(bar_starts, numbers, grid, frames, chroma, index, fps, raw["onsets"], notes_detected, seconds, grid_division)
