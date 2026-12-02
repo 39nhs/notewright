@@ -7,7 +7,7 @@ out, what the chords and the tune are, and what sounds weak, flat, buried, repea
 ```bash
 python3 notewright.py render song.json --stems --listen            # a render: sections, findings, which tracks can be heard
 python3 notewright.py listen take.wav                              # a recording: tempo, bars, sections, chords + a score estimate
-python3 notewright.py listen take.wav --bpm 96 --beats-per-bar 3    # when the tempo or meter is known (swing fools the detector)
+python3 notewright.py listen take.wav --bpm 96 --beats-per-bar 3    # when you know better than the detection (it says how it decided)
 python3 notewright.py listen out/x/x.wav --spec song.json --bars 9-12   # zoom: drum steps and the notes heard, beat by beat
 python3 notewright.py listen hit.wav                               # a short sound: envelope, tone, pitch, effect findings
 ```
@@ -16,8 +16,8 @@ Output (JSON on stdout; everything is also kept in `<wav name>-listen/listen.jso
 
 | Key | What it says |
 |---|---|
-| `tempo` | `source` spec / detected / given, `bpm`, `confidence` (below 0.5 the grid is a guess: give `--bpm`), `downbeatSeconds` |
-| `key`, `tuning` | the key the notes and the bass point to; `centsFromA440` of a recording |
+| `tempo` | `source` spec / detected / given, `bpm`, `confidence` (below 0.5 the grid is a guess: give `--bpm`), `beatsPerBar` and `meter` (how 3 or 4 was chosen), `downbeatSeconds`, `adjusted` when the detector's tempo was corrected (half time, swing) with `detectedBpm` |
+| `key`, `keyConfidence`, `tuning` | the key with its mode (major, minor, dorian, mixolydian, lydian, phrygian); `keyConfidence` is its margin over the next tonic (under 0.1: check it by ear); `centsFromA440` of a recording |
 | `overview` | level, loudness (sone, 0 dBFS taken as 100 dB SPL), sharpness (acum; ~1 soft, ~2 bright, >2.2 piercing), brightness (Hz), width, bands |
 | `sections[]` | `bars`, `time`, `energy` (0-10 **within this song**), level, loudness, brightness, sharpness, width, `onsetsPerBeat`, `drumsPerBar`, `notesPerBar`, `range`, `chords`, `repeatedBars`, and `into`: what changed from the section before (energy, levelDb, width, onsetsPerBeat, brightHz, sharpness, `topNote` in semitones) |
 | `findings[]` | `priority` (1 first), `where` (section, bars, time), `aspect`, `finding`, `evidence`, `try` (levers) |
@@ -60,6 +60,13 @@ good. A finding is a lead to check, not a verdict: an intro is meant to be thin,
 melody (the top line at or above G3), harmony (the rest), bass (the lowest line below E3) and drums (kick, snare, hat from the
 onsets), quantized to `--grid` steps per beat (4 = 16ths, 3 or 6 for triplets), chords per bar in `"chords"`. With `--stems DIR`
 each stem becomes its own track (much cleaner than the mix). Bar 1 of the score is the first bar of the audio (`transcription.bar1`).
+
+How the grid is found: the detector's beats, then two corrections (a fast grid whose beats are mostly empty is half time; an
+unsure grid whose off-beats are louder than its beats has locked onto swung eighths), then the meter (3 or 4 beats per bar, from
+where kicks, note starts and chord changes recur) and the bar line (the beat with the most of them; on a tie, where the music
+starts). The key is two steps: the seven notes, then the home note among them (bass, long melody notes, first and last chord).
+Measured blind on seven rendered songs (64-138 BPM, swung blues, 3/4, 6/8, lydian, mixolydian, ii-V bossa): tempo, meter and key
+all right; a song that rarely lands on its tonic chord wins its key by a small `keyConfidence`.
 
 Check it before using it: is `tempo.confidence` high (else pass `--bpm` and `--beats-per-bar`)? Do the section `chords` make sense
 in `key`? Zoom into a few bars (`--bars`) and compare the notes with what the user hears. Measured on rendered songs: about

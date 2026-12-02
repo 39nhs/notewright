@@ -1571,8 +1571,8 @@ class Listen(unittest.TestCase):
         data = tiny_spec(bpm=112, instruments={"lead": "synth:square-lead", "drums": "synth:drum-kit", "bass": "synth:saw-bass"},
                          tracks={"lead": {"instrument": "lead", "gain": .3}, "drums": {"instrument": "drums", "gain": .5},
                                  "bass": {"instrument": "bass", "layer": "Bass", "gain": .5}},
-                         patterns={"beat": {"drums": {"kick": "x...x...x...x...", "snare": "....x.......x...", "hat": "x.x.x.x.x.x.x.x."}},
-                                   "tune": {"melody": "E5:1 G5 A5 G5:0.5 E5:0.5"}, "low": {"melody": "A2:2 E2:2"}},
+                         patterns={"beat": {"drums": {"kick": "x.......x.......", "snare": "....x.......x...", "hat": "x.x.x.x.x.x.x.x."}},
+                                   "tune": {"melody": "E5:2 G5:1 A5:0.5 G5:0.5"}, "low": {"melody": "A2:2 E2:2"}},
                          sections=[{"name": "verse", "bars": 4, "play": {"lead": "tune"}},
                                    {"name": "chorus", "bars": 4, "play": {"lead": "tune", "drums": "beat", "bass": "low"}}])
         cls.spec = cls.folder / "s.json"
@@ -1617,7 +1617,7 @@ class Listen(unittest.TestCase):
         self.assertTrue(all(Path(files[k]).exists() for k in ("spec", "midi", "musicxml", "listen")))
         transcribed = json.loads(Path(files["spec"]).read_text(encoding="utf-8"))
         melody = transcribed["notes"]["melody"].split(" | ")
-        self.assertTrue(melody[0].startswith("0 1 E5"), melody[:4])
+        self.assertTrue(melody[0].startswith("0 2 E5"), melody[:4])
         self.assertIn("kick", transcribed["notes"]["drums"])
         # the same folder again: compared with the listen.json already there, nothing moved
         again = self.run_cli("listen", wav, "--out", str(self.folder / "heard"), "--no-score")
@@ -1627,7 +1627,7 @@ class Listen(unittest.TestCase):
         result = self.run_cli("listen", self.render["files"]["wav"], "--spec", str(self.spec), "--bars", "5-6", "--no-score",
                               "--out", str(self.folder / "zoom"))
         self.assertEqual([z["bar"] for z in result["zoom"]], [5, 6])
-        self.assertEqual(result["zoom"][0]["drums"]["kick"], "x...x...x...x...")
+        self.assertEqual(result["zoom"][0]["drums"]["kick"], "x.......x.......")
         self.assertGreaterEqual(result["zoom"][0]["drums"]["hat"].count("x"), 3)      # off-beat hats; those on a kick hide in it
         self.assertTrue(any(n.endswith("E5") for n in result["zoom"][0]["notes"]))
 

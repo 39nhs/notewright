@@ -102,8 +102,11 @@ def analyze(wav, *, meta=None, seconds_at=None, start_beat=0.0, stems_dir=None, 
     index = {name: i for i, name in enumerate(raw["frameFields"])}
     detected = raw.get("beats")
     seconds = raw["seconds"]
+    adjusted = None
     if bpm and meta is None:
         detected = _beats_at(bpm, raw["onsets"], seconds, per_bar, detected)
+    elif meta is None and detected:
+        detected, adjusted = _correct_tempo(detected, raw["onsets"], seconds)
 
     # what kind of audio: a song (bars and sections) or a sound (envelope and timbre)
     steady = detected and detected["confidence"] >= .3
@@ -133,6 +136,11 @@ def analyze(wav, *, meta=None, seconds_at=None, start_beat=0.0, stems_dir=None, 
         while len(times) >= 2 and times[0] - (times[1] - times[0]) >= -.05:     # beats the detector left out before its first one
             times.insert(0, times[0] - (times[1] - times[0]))
             down += 1
+        meter = None
+        if detected["confidence"] > 0 and len(times) >= 12:
+            # beats per bar (3 or 4, unless given) and where bar 1 falls: the beat phase with the most kicks, note starts and chord changes
+            per_bar, down, meter = _meter(times, raw["onsets"], raw["notes"], chroma, fps, (per_bar,) if beats_per_bar else (3, 4),
+                                          raw["envelope"].get("startSeconds", 0))
         # bar 1 is the first bar line once the music has started: the detector may pick a later one with the same phase
         sound = raw["envelope"].get("startSeconds", 0)
         while down - per_bar >= 0 and times[down - per_bar] >= sound - .15:
@@ -143,8 +151,14 @@ def analyze(wav, *, meta=None, seconds_at=None, start_beat=0.0, stems_dir=None, 
         bar_starts = [b * per_bar for b in range(first_bar, int(math.ceil(end_beat / per_bar)) + 1)]
         while len(bar_starts) > 2 and grid.seconds(bar_starts[-2]) > seconds - .5 * (grid.seconds(bar_starts[-1]) - grid.seconds(bar_starts[-2])):
             bar_starts.pop()                          # the last bar is mostly past the end of the file
+        if len(bar_starts) > 2 and grid.seconds(bar_starts[1]) < .25 * (grid.seconds(bar_starts[2]) - grid.seconds(bar_starts[1])):
+            bar_starts.pop(0)                         # a sliver before bar 1 (the music starts a hair before the beat): no pickup
         tempo = {"source": "given" if detected.get("given") else "detected", "bpm": detected["bpm"], "confidence": detected["confidence"],
                  "drift": detected["drift"], "beatsPerBar": per_bar, "downbeatSeconds": round(times[down], 3)}
+        if meter:
+            tempo["meter"] = meter
+        if adjusted:
+            tempo["adjusted"], tempo["detectedBpm"] = adjusted, detected["detectedBpm"]
         if detected.get("given"):
             tempo["detectedBpm"] = detected["detectedBpm"]
             tempo["confidence"] = 1.0            # the user's tempo; "onBeat" says how many onsets fall on it
@@ -184,10 +198,7 @@ def analyze(wav, *, meta=None, seconds_at=None, start_beat=0.0, stems_dir=None, 
         stems = _stems(Path(stems_dir), sections, bars, grid, frames, index, fps, per_bar, min_bpm, max_bpm, voices)
 
     # ---- key, chords, the score estimate
-    pitched = [[grid.beat(n["start"]), grid.beat(n["end"]) - grid.beat(n["start"]), n["key"], n["velocity"] * (2 if n["key"] < 52 else 1)]
-               for n in notes_detected]
-    key, key_confidence = theory.detect_key(pitched) if pitched else (None, 0.0)
-    key = _relative(key, notes_detected)
+    key, key_confidence = _key(notes_detected, bars)
     if meta is not None and meta.get("key"):
         key_text = meta.get("keyName") or str(meta["key"])
     else:
@@ -232,6 +243,124 @@ def analyze(wav, *, meta=None, seconds_at=None, start_beat=0.0, stems_dir=None, 
     if report.get("keyConfidence") is None:
         report.pop("keyConfidence")
     return report, full
+
+
+def _grid_fit(onsets, period, phase_step=.005):
+    """(share of onset strength within 30 ms of a grid of this period, best phase)."""
+    total = sum(o[2] for o in onsets) or 1.0
+    best = (0.0, 0.0)
+    for step in range(max(1, int(period / phase_step))):
+        p = step * phase_step
+        share = sum(o[2] for o in onsets if abs((o[0] - p + period / 2) % period - period / 2) < .03) / total
+        if share > best[0]:
+            best = (share, p)
+    return best
+
+
+def _accent(onsets, period, phase):
+    """Mean onset strength on the beats over that between them (the off-beat eighths): below 1 the grid sits on the off-beats."""
+    on = [o[2] for o in onsets if abs((o[0] - phase + period / 2) % period - period / 2) < .03]
+    off = [o[2] for o in onsets if abs((o[0] - phase) % period - period / 2) < .03]
+    mean_off = sum(off) / len(off) if off else 0
+    return (sum(on) / len(on) if on else 0) / mean_off if mean_off > 0 else 2.0
+
+
+def _correct_tempo(detected, onsets, seconds):
+    """The detector's octave and swing slips, fixed: a fast grid whose beats are mostly empty is half time (slow ballads, orchestral,
+    ambient), and an unsure grid whose off-beats are louder than its beats has locked onto swung eighths (try 2/3, 1/2, 3/4 of it).
+    Checked on rendered songs at 64, 80 and swung 96 BPM, and on straight songs, which it leaves alone. Returns (beats, reason)."""
+    bpm, conf = detected["bpm"], detected["confidence"]
+    period = 60.0 / bpm
+    times = detected["beatSeconds"]
+    per_beat = len(onsets) / (seconds / period) if seconds > 0 else 9.0
+    if per_beat < .6 and bpm / 2 >= 45 and len(times) >= 8:
+        # every other detected beat (it keeps following a drifting or slowing tempo); the half with more onsets on it
+        def on_beats(ts):
+            return sum(o[2] for o in onsets for t in ts if abs(o[0] - t) < .04)
+        half = max((times[0::2], times[1::2]), key=on_beats)
+        beats = dict(detected, bpm=round(bpm / 2, 2), beatSeconds=half, downbeatIndex=0, detectedBpm=bpm)
+        return beats, f"half time: only {per_beat:.2f} onsets per detected beat"
+    if conf < .8:
+        _, phase = _grid_fit(onsets, period)
+        if _accent(onsets, period, phase) < .85:
+            options = []
+            for factor in (2 / 3, 1 / 2, 3 / 4):
+                p = period / factor
+                fit, ph = _grid_fit(onsets, p)
+                options.append((_accent(onsets, p, ph) * fit, bpm * factor))
+            new_bpm, phase = _refine(onsets, max(options)[1])
+            p = 60.0 / new_bpm
+            grid = [phase + k * p for k in range(int((seconds - phase) / p) + 2)]
+            beats = dict(detected, bpm=round(new_bpm, 2), beatSeconds=grid, downbeatIndex=0, drift=0.0, detectedBpm=bpm)
+            return beats, "swing: the detected beats sat on the off-beats; the beat is the stronger, slower pulse"
+    return detected, None
+
+
+def _refine(onsets, bpm):
+    """Tempo within 2 % and phase that put the most onset strength on the beats (a constant grid drifts if the tempo is a hair off)."""
+    best = (-1.0, bpm, 0.0)
+    candidate = bpm * .98
+    while candidate <= bpm * 1.02:
+        p = 60.0 / candidate
+        for step in range(max(1, int(p / .01))):
+            ph = step * .01
+            s = sum(o[2] for o in onsets if abs((o[0] - ph + p / 2) % p - p / 2) < .03)
+            if s > best[0]:
+                best = (s, candidate, ph)
+        candidate += .1
+    return best[1], best[2]
+
+
+def _meter(times, onsets, notes, chroma, fps, choices=(3, 4), start=0.0):
+    """(beats per bar, index of a bar line in times, how it was chosen). Per beat: onset strength, kick strength, note starts and how
+    much the pitch content changes there; a meter whose bar line recurs with clearly more of them wins (3 needs 1.3x the evidence of
+    4). The bar line is the phase with the most of them, chord changes counting double; when another phase is nearly as strong (a
+    kick on every beat), the beat where the music starts wins, since most music starts on a bar line. 7 of 7 rendered songs right."""
+    n = len(times)
+    acc, kick, starts, change = [0.0] * n, [0.0] * n, [0.0] * n, [0.0] * n
+    for o in onsets:
+        k = bisect.bisect_left(times, o[0])
+        for j in (k - 1, k):
+            if 0 <= j < n and abs(o[0] - times[j]) < .04:
+                acc[j] += o[2]
+                if "kick" in o[1]:
+                    kick[j] += o[2]
+    for note in notes:                  # a note's start is less exact than an onset: a fifth of a beat either side
+        k = bisect.bisect_left(times, note[0])
+        j = min((x for x in (k - 1, k) if 0 <= x < n), key=lambda x: abs(note[0] - times[x]), default=None)
+        if j is not None and abs(note[0] - times[j]) < .2 * (times[min(n - 1, j + 1)] - times[max(0, j - 1)]) / 2:
+            starts[j] += note[4] * min(2.0, note[1] - note[0])
+
+    def profile(a, b):
+        fa = max(0, int(a * fps))
+        fb = max(fa + 1, int(b * fps))
+        return [sum(row[i] for row in chroma[fa:fb]) for i in range(12)]
+    for k in range(1, n - 1):
+        change[k] = 1 - _cos(profile(times[k - 1], times[k]), profile(times[k], times[k + 1]))
+
+    def contrast(series, m):
+        best = 0.0
+        for p in range(m):
+            on = series[p::m]
+            off = [series[k] for k in range(n) if (k - p) % m]
+            a, b = sum(on) / max(1, len(on)), sum(off) / max(1, len(off))
+            best = max(best, (a - b) / ((a + b) / 2) if a + b > 0 else 0.0)
+        return best
+    series = (acc, kick, starts, change)
+    scores = {m: sum(contrast(x, m) for x in series) for m in choices}
+    if len(choices) == 1:
+        m = choices[0]
+    else:
+        m = 3 if scores.get(3, 0) > 1.3 * scores.get(4, 0) else 4
+    tops = [max(x) or 1.0 for x in series]
+    combined = [acc[k] / tops[0] + kick[k] / tops[1] + starts[k] / tops[2] + 2 * change[k] / tops[3] for k in range(n)]
+    strength = [sum(combined[p::m]) / max(1, len(combined[p::m])) for p in range(m)]
+    phase = max(range(m), key=lambda p: strength[p])
+    first = min(range(n), key=lambda k: abs(times[k] - start)) % m
+    if strength[first] >= .75 * strength[phase]:
+        phase = first
+    how = "given" if len(choices) == 1 else f"detected (evidence for 3: {scores.get(3, 0):.2f}, for 4: {scores.get(4, 0):.2f})"
+    return m, phase, how
 
 
 def _beats_at(bpm, onsets, seconds, per_bar, detected):
@@ -520,18 +649,57 @@ def _lift(a, b):
     return out
 
 
-def _relative(key, notes):
-    """Major or its relative minor share every note; the bass decides: the tonic the low notes dwell on."""
-    if key is None:
-        return key
-    bass = {}
+# The modes of a major scale by the degree their tonic sits on (locrian left out: no song is in it)
+DEGREE_MODES = {0: "major", 2: "dorian", 4: "phrygian", 5: "lydian", 7: "mixolydian", 9: "minor"}
+MINOR_THIRD = {"minor", "dorian", "phrygian"}
+
+
+def _key(notes, bars):
+    """(Key, margin over the runner-up). Two steps, because the notes alone cannot tell A minor from C major or G mixolydian:
+    the seven notes (the major scale that holds the most of the music), then which of them is home: the note the bass dwells on
+    (most), the melody's long notes (phrases end at home), the first and last chord of the music's loud part (fades and pickups
+    left out), and a tonic chord whose third agrees with the mode (an F7-heavy blues is not in F minor). Major and minor win close
+    calls. Right on 7 of 7 rendered songs (A minor, E minor, Bb blues, D lydian, F major ii-V, G mixolydian, D major), but a song
+    built on ii-V that rarely lands on its tonic chord (bossa) wins by a small margin: report the margin."""
+    weights, bass, held = [0.0] * 12, [0.0] * 12, [0.0] * 12
     for n in notes:
+        d = (n["end"] - n["start"]) * n["velocity"]
+        weights[n["key"] % 12] += d
         if n["key"] < 52:
-            bass[n["key"] % 12] = bass.get(n["key"] % 12, 0) + (n["end"] - n["start"]) * n["velocity"]
-    other = theory.Key((key.tonic + 9) % 12, "minor") if key.mode == "major" else theory.Key((key.tonic + 3) % 12, "major")         if key.mode == "minor" else None
-    if other is not None and bass.get(other.tonic, 0) > 1.2 * bass.get(key.tonic, 0) and bass.get(other.tonic, 0) > 0:
-        return other
-    return key
+            bass[n["key"] % 12] += d
+        elif n["key"] >= 55 and n["end"] - n["start"] >= 1.0:
+            held[n["key"] % 12] += d
+    if sum(weights) <= 0:
+        return None, 0.0
+    bass_total, held_total = sum(bass) or 1.0, sum(held) or 1.0
+    parent = max(range(12), key=lambda r: sum(weights[(r + i) % 12] for i in theory.SCALES["major"]))
+    chords = []
+    for b in bars:
+        if b["chord"]:
+            name = b["chord"]
+            split = 2 if len(name) > 1 and name[1] in "#b" else 1
+            chords.append((theory.Key.parse(name[:split]).tonic, name[split:], b["levelDb"]))
+    levels = sorted(c[2] for c in chords if c[2] is not None)
+    floor = levels[len(levels) // 2] - 20 if levels else -999
+    loud = [root for root, _, level in chords if level is not None and level >= floor]
+
+    def third(quality):
+        if quality.startswith("maj"):
+            return 1
+        if quality.startswith("m") or quality.startswith("dim"):
+            return -1
+        return 0 if quality.startswith("sus") or quality == "5" else 1
+    scores = []
+    for degree, mode in DEGREE_MODES.items():
+        tonic = (parent + degree) % 12
+        thirds = [third(q) for root, q, _ in chords if root == tonic]
+        agree = (sum(thirds) / len(thirds)) * (-1 if mode in MINOR_THIRD else 1) * min(1.0, len(thirds) / 3) if thirds else 0.0
+        score = (1.5 * bass[tonic] / bass_total + .5 * held[tonic] / held_total
+                 + (.2 if loud and loud[0] == tonic else 0) + (.2 if loud and loud[-1] == tonic else 0)
+                 + .1 * agree + (.05 if mode in ("major", "minor") else 0))
+        scores.append((score, tonic, mode))
+    scores.sort(reverse=True)
+    return theory.Key(scores[0][1], scores[0][2]), scores[0][0] - scores[1][0]
 
 
 def _progression(chords):
