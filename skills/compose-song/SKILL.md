@@ -78,7 +78,9 @@ Every command prints JSON. Data (instrument downloads, catalog, renderer build) 
    Write melodies, hooks, bass lines and fills yourself, per 2–4 bar line, chorus first; generate only accompaniment from the
    chords (`{"chords": "<your progression>", "as": "bass"}`, `{"groove": "<style>"}`), with its own rhythm per section, and use
    `cycle` for polymeter. Name the tune's track in `"lead"` and the reference in `"reference"`.
-   A reference the user gives as MIDI: `midi <file>` (tempo, key, chords per bar); as audio: `tempo <file.wav>`.
+   A reference the user gives as MIDI: `midi <file>` (tempo, key, chords per bar); as audio: `listen <file.wav>` (tempo, form with
+   bar counts, energy arc, chords per section, a score estimate; `--bpm` when the tempo is known) or just `tempo <file.wav>`
+   ([reference/listening.md](reference/listening.md)).
 5. **Check:** `check <spec>` compiles without rendering (downloads missing instruments) and lists sections, tracks, engine parts
    and warnings, plus `music`: the key it hears, `issues` (notes outside the key — of each section when the spec changes `keys` —,
    a section whose notes do not fit its declared key, semitone clashes between the melody and held
@@ -106,6 +108,13 @@ Every command prints JSON. Data (instrument downloads, catalog, renderer build) 
    `advice` (it reads the bands, width and loudness for you and names masking between stems). Adjust gains, pans, effects, master
    and arrangement, then re-render: `changes` shows what moved since the previous render of the same range and which tips
    were resolved. Two or three passes are usually enough.
+   **Listen to the arrangement:** `render --listen` (with `--stems` for each stem against the mix) adds `listen`: per section the
+   energy (0-10 within the song) and what changes into it, which tracks can be picked out of the mix (`audibility`), and
+   `findings` (a chorus that doesn't lift, a flat arc, repeated bars, jumps, gaps, harsh or boomy sections, buried tracks) with
+   the spec levers to try. When the user reacts in words ("후렴이 약해", "melody is buried", "too busy"), map the words to a
+   measure and a lever with the table in [reference/listening.md](reference/listening.md), change it, re-render the range with
+   `--listen` and report `changes`. `listen <wav> --spec <spec> --bars A-B` zooms into bars (drum steps, notes heard). Say what
+   the analysis shows, never that you heard it.
 8. **Deliver:** give the user the file paths (WAV, stems, MIDI, MusicXML/PDF, Unity folder), a short description of the
    structure (sections with bar numbers), the plan table and the hook, what was borrowed from the reference (progression, from
    which part, in which bars; groove and sounds), the craft warnings left, the instruments and their licenses (VSCO 2 CE is CC0;
@@ -124,6 +133,7 @@ Every command prints JSON. Data (instrument downloads, catalog, renderer build) 
 | Unity | `--unity` | `unity/<title>.song.json` + `Samples/` + `CREDITS.md` for com.graze.music's `SongJsonBuilder` (+ `<title>.plugin-mod.json` for VST3 instruments) |
 | Audio only / score only | `--no-score` / `--score-only` | skip the other half |
 | Game MML | `--mml mabinogi mabinogi-mobile lostark` (or `all`), or `mml <spec> --game …` (no renderer needed) | `<title>.<game>.mml.txt`: one `MML@melody,chord1,chord2;` block per track, see below |
+| Listening | `--listen`, or `listen <wav>` | `listen.json` (sections, findings, bars); for a WAV without a spec also `<name>.transcribed.json` / `.mid` / `.musicxml`, a score estimate ([reference/listening.md](reference/listening.md)) |
 
 **Game MML (Mabinogi, Mabinogi Mobile, Lost Ark).** Each track becomes one score for one player (Mabinogi scroll) or one Lost Ark
 track: three single-note voices (melody, chord 1, chord 2); chords are spread over them, a fourth simultaneous note needs a second
