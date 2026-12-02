@@ -214,7 +214,7 @@ def _plugin_command(args, rt=None) -> dict:
 
 
 def _command(args, rt=None) -> dict:
-    """Runs a renderer action (plugins, plugin-info, tempo) and returns its JSON report."""
+    """Runs a renderer action (plugins, plugin-info, tempo, listen) and returns its JSON report."""
     rt = rt or runtime()
     exe = build(rt=rt)
     result = subprocess.run(rt["run"] + [str(exe)] + args + _vst3_options(), capture_output=True, text=True, encoding="utf-8",
@@ -243,6 +243,12 @@ def plugin_info(name, preset=None, roots=None) -> dict:
 def tempo(audio, beats_per_bar=4, min_bpm=60, max_bpm=200) -> dict:
     """Tempo, beats and the first bar start of a WAV recording (the engine's MusicBeatDetector)."""
     return _command(["tempo", "--audio", str(audio), "--beats-per-bar", str(beats_per_bar), "--min", str(min_bpm), "--max", str(max_bpm)])
+
+
+def listen(audio, beats_per_bar=4, min_bpm=60, max_bpm=200, fps=10, voices=6) -> dict:
+    """What a WAV sounds like as data (renderer listen): beats, feature frames, onsets, transcribed notes, envelope. listen.py reads it."""
+    return _command(["listen", "--audio", str(audio), "--beats-per-bar", str(beats_per_bar), "--min", str(min_bpm), "--max", str(max_bpm),
+                     "--fps", str(fps), "--voices", str(voices)])
 
 
 def _smoke(rt):

@@ -8,7 +8,7 @@ import re
 import sys
 from pathlib import Path
 
-from . import __version__, catalog, engine, export, midi, midiread, mml, musiccheck, musicxml, paths, spec as specs, synthkit
+from . import __version__, catalog, engine, export, listen, midi, midiread, mml, musiccheck, musicxml, paths, spec as specs, synthkit
 from .notes import name as note_name
 
 EXAMPLES = paths.PLUGIN_DIR / "examples"
@@ -245,6 +245,46 @@ def cmd_tempo(args):
                                                          "sourceBpm": report["bpm"], "warp": "Tempo"}}
     if report["tempoChanges"]:
         report["spec"]["tempo"] = [{"beat": c["beat"], "bpm": c["bpm"]} for c in report["tempoChanges"]]
+    _print(report)
+    return 0
+
+
+def _listen(wav, out_dir, *, meta=None, start_beat=0.0, stems_dir=None, score=True, compare=None, **options):
+    """Runs listen.analyze, keeps the full result in <out_dir>/listen.json (compared with the one already there) and writes the score
+    estimate. Returns the summary for stdout."""
+    seconds_at = (lambda beat: _seconds_at(beat, meta["bpm"], meta["tempo"])) if meta else None
+    out_dir.mkdir(parents=True, exist_ok=True)
+    saved = out_dir / "listen.json"
+    if compare is None and saved.exists():
+        compare = saved
+    report, full = listen.analyze(wav, meta=meta, seconds_at=seconds_at, start_beat=start_beat, stems_dir=stems_dir, compare=compare,
+                                  **options)
+    files = {"listen": str(saved)}
+    if full.get("transcription") and score:
+        written, warnings = listen.write_score(full["transcription"], out_dir, _slug(Path(wav).stem))
+        files.update(written)
+        if warnings:
+            report["transcription"]["warnings"] = warnings[:10]
+    saved.write_text(json.dumps(full, indent=1, ensure_ascii=False), encoding="utf-8")
+    report["files"] = files
+    return report
+
+
+def cmd_listen(args):
+    """What a WAV sounds like, for Claude, which cannot hear it: bars, sections, findings, a score estimate (listen.py)."""
+    wav = Path(args.file).resolve()
+    meta, start = None, 0.0
+    if args.spec:
+        _, meta = _compile(Path(args.spec).resolve())
+        if args.start_bar:
+            starts = meta.get("barStarts") or [b * meta["meter"] for b in range(int(meta["loop"] // meta["meter"]) + 1)]
+            if not 1 <= args.start_bar <= len(starts):
+                raise SystemExit(f"--start-bar: the spec has {len(starts)} bars")
+            start = starts[args.start_bar - 1]
+    out_dir = Path(args.out).resolve() if args.out else wav.parent / f"{wav.stem}-listen"
+    report = _listen(wav, out_dir, meta=meta, start_beat=start, stems_dir=args.stems, score=not args.no_score, compare=args.compare,
+                     beats_per_bar=args.beats_per_bar, min_bpm=args.min, max_bpm=args.max, bpm=args.bpm, grid_division=args.grid, zoom=args.bars,
+                     voices=args.voices)
     _print(report)
     return 0
 
@@ -557,6 +597,14 @@ def cmd_render(args):
         (out_dir / "report.json").write_text(json.dumps(dict(report, perSecond=per_second, sections=sections, range=range_key,
                                                              advice=result["advice"]), indent=1), encoding="utf-8")
         result["files"]["report"] = str(out_dir / "report.json")
+        if args.listen:
+            heard = _listen(Path(report["out"]), out_dir, meta=meta, start_beat=range_start, stems_dir=out_dir / "stems" if args.stems else None,
+                            score=False)
+            result["listen"] = {k: heard[k] for k in ("sections", "findings", "audibility", "stems", "changes") if heard.get(k)}
+            for s in result["listen"]["sections"]:
+                for key in ("from", "to", "top", "seconds"):
+                    s.pop(key, None)
+            result["files"]["listen"] = heard["files"]["listen"]
     if not args.no_score:
         mid = out_dir / f"{slug}.mid"
         midi.write(mid, meta)
@@ -697,6 +745,8 @@ def main(argv=None):
     p.add_argument("--pdf", action="store_true", help="also convert the score to PDF with MuseScore")
     p.add_argument("--unity", action="store_true", help="also write a Unity SongJsonBuilder folder (song.json + Samples + CREDITS)")
     p.add_argument("--credits", action="store_true", help="also write CREDITS.md: the instruments, their licenses and credit lines")
+    p.add_argument("--listen", action="store_true", help="also listen to the render: energy and findings per section, which tracks can be "
+                   "picked out of the mix (with --stems: each stem against the mix), changes since the last listen")
     p.add_argument("--mml", nargs="+", choices=list(mml.GAMES) + ["all"], help="also write game MML: mabinogi, mabinogi-mobile, lostark or all")
     p.add_argument("--mml-dynamics", choices=mml.DYNAMICS, default="coarse", help="MML volume changes: coarse (default, fewer characters), full, none")
     p.add_argument("--mml-instrument", action="append", metavar="TRACK=NAME", help="game instrument for a track (its range is checked)")
@@ -711,6 +761,22 @@ def main(argv=None):
     p.add_argument("--beats-per-bar", type=int, default=4)
     p.add_argument("--min", type=float, default=60, help="lowest BPM to consider")
     p.add_argument("--max", type=float, default=200, help="highest BPM to consider")
+    p = sub.add_parser("listen", help="what a WAV sounds like: bars, sections, findings with spec levers, and a score estimate "
+                       "(spec + MIDI + MusicXML); a short sound gets envelope and tone instead")
+    p.add_argument("file")
+    p.add_argument("--spec", help="the spec that made this render: its bars, sections and tracks (which tracks can be heard)")
+    p.add_argument("--start-bar", type=int, help="with --spec: the render starts at this bar (--section / --bars renders)")
+    p.add_argument("--stems", help="folder of stem WAVs: each stem's level against the mix per section; without --spec one score track per stem")
+    p.add_argument("--bars", help="zoom into bars A-B: drum steps and the notes heard, beat by beat")
+    p.add_argument("--compare", help="an earlier listen.json to compare with (default: the listen.json already in the output folder)")
+    p.add_argument("--out", help="output folder (default <wav folder>/<wav name>-listen)")
+    p.add_argument("--no-score", action="store_true", help="skip the score estimate files")
+    p.add_argument("--grid", type=int, default=4, help="score grid: steps per beat (4 = 16ths, 3 = triplet 8ths, 6 = triplet 16ths)")
+    p.add_argument("--beats-per-bar", type=int, help="beats per bar for a recording (default 4, or the spec's meter)")
+    p.add_argument("--bpm", type=float, help="the recording's tempo when you know it (swing and odd feels can fool the detector)")
+    p.add_argument("--min", type=float, default=60, help="lowest BPM to consider")
+    p.add_argument("--max", type=float, default=200, help="highest BPM to consider")
+    p.add_argument("--voices", type=int, default=6, help="most pitches heard at once (1-10)")
     p = sub.add_parser("mml", help="game MML (Mabinogi, Mabinogi Mobile, Lost Ark) from a spec; no renderer needed")
     p.add_argument("spec")
     p.add_argument("--game", nargs="+", choices=list(mml.GAMES) + ["all"], default=["all"])
@@ -737,10 +803,12 @@ def main(argv=None):
             stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     args = parser.parse_args(argv)
     handlers = {"doctor": cmd_doctor, "setup": cmd_setup, "instruments": cmd_instruments, "new": cmd_new, "check": cmd_check, "render": cmd_render,
-                "convert": cmd_convert, "plugins": cmd_plugins, "midi": cmd_midi, "tempo": cmd_tempo, "mml": cmd_mml}
+                "convert": cmd_convert, "plugins": cmd_plugins, "midi": cmd_midi, "tempo": cmd_tempo, "mml": cmd_mml,
+                "listen": cmd_listen}
     try:
         return handlers[args.command](args)
-    except (specs.SpecError, catalog.CatalogError, engine.EngineError, mml.MmlError, RuntimeError, FileNotFoundError, ValueError) as error:
+    except (specs.SpecError, catalog.CatalogError, engine.EngineError, mml.MmlError, listen.ListenError, RuntimeError, FileNotFoundError,
+            ValueError) as error:
         out = {"ok": False, "error": str(error)}
         hint = _hint(str(error))
         if hint:

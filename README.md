@@ -33,10 +33,18 @@ Claude가 **com.graze.music 엔진(재생 V3)** 으로 곡을 작곡·편곡·�
      같은 길이의 화음, 한 마디짜리 드럼, 계단·상투 진행)
    - 렌더 분석: 통합 음량(LUFS)·트루 피크, 5개 주파수 대역(믹스·구간·스템별), 스테레오 폭, 스템끼리 가리는(마스킹) 대역 → 조언으로 정리
    - 이전 렌더와 비교(`changes`), 빠른 미리듣기(`--preview`), 오류마다 올바른 표기 예시
+   - **듣기(`listen`, `render --listen`)**: WAV를 사람이 듣고 말하듯 데이터로 정리 — 구간(스펙의 구간, 없으면 질감이 바뀌는 곳을 찾아
+     A1·B1·A2…로 이름 붙임)별 에너지(곡 안에서 0-10)·음량·라우드니스(sone)·날카로움(acum)·밝기·폭·박당 타격 수·드럼·음역·코드와
+     앞 구간에서 무엇이 바뀌었는지, 마디별 표와 `--bars`로 확대한 드럼 스텝·들린 음, 스펙이 있으면 트랙마다 믹스에서 실제로 들리는
+     음의 비율(묻힘), 스템이 믹스보다 몇 dB 아래인지. 찾은 점(후렴이 안 올라감, 에너지가 평평함, 같은 마디 반복, 갑자기 튐, 빈 마디,
+     거칠거나 묵직한 구간, 묻힌 트랙)마다 위치·근거·바꿀 스펙 수단을 붙이고, 이전 듣기와 비교(`changes`)
+   - **소리만으로 악보 추정**: 녹음의 템포·박·조성·마디별 코드·구조와 함께 음을 받아 적어(배음 합 기반 다성 음높이 + 드럼 타격 추정)
+     멜로디·화음·베이스·드럼 트랙의 편집 가능한 스펙과 MIDI·MusicXML로 저장(`--stems`면 스템마다 한 트랙). 템포를 알면 `--bpm`
+   - **효과음**: 짧은 소리는 엔벨로프(어택·감쇠·꼬리)·음색·음높이와 효과음 관점의 지적(타격감, 무게, 날카로움, 꼬리 길이)
 4. **작곡 보조**
    - 코드 진행만 쓰면 반주 생성: 보이싱(부드러운 성부 진행)·베이스 라인(루트·5도·옥타브·워킹)·아르페지오·드럼 그루브(홀수 박자 묶음을 따름)
    - **폴리미터**: 마디와 다른 길이로 도는 리프(`cycle`), 레인마다 길이가 다른 드럼(`polymeter`), 곡 전체로 이어지는 주기(`align: song`)
-   - 레퍼런스: MIDI 파일의 템포·박자·조성·마디별 코드 읽기와 스펙 변환(`midi`), 녹음의 템포·박 감지(`tempo`)
+   - 레퍼런스: MIDI 파일의 템포·박자·조성·마디별 코드 읽기와 스펙 변환(`midi`), 녹음의 템포·박 감지(`tempo`), 녹음의 구조·코드·악보 추정(`listen`)
 5. **출력**: WAV(48 kHz 24-bit 기본) · 트랙별 스템 · MIDI · MusicXML 악보 · PDF 악보(MuseScore 설치 시) · Unity `SongJsonBuilder` 폴더 ·
    **게임 연주용 MML**(마비노기 PC·모바일, 로스트아크: 트랙마다 `MML@멜로디,화음1,화음2;`, 글자 수 제한에 맞춰 마디 단위로 나눔, 드럼은 n코드. 로스트아크는 게임이 지우는 3·6·12·24·48분 음가를 쓰지 않고 셋잇단을 64분 격자에 맞춤, `mml --compare`로 게임이 읽는 그대로의 비교용 스펙. 로스트아크 악기 음역 검사: 음역 밖 음은 마디와 함께 경고하고, 음역에 맞는 악기를 추천하며, `--range octave`로 옥타브 보정)
 
@@ -77,6 +85,9 @@ python3 notewright.py new mysong.json --template bossa    # 템플릿(new만 치
 python3 notewright.py check mysong.json                   # 컴파일 + 요약(렌더 없음)
 python3 notewright.py render mysong.json --stems --pdf --unity
 python3 notewright.py render mysong.json --section chorus # 일부만 빠르게
+python3 notewright.py render mysong.json --stems --listen # 렌더하고 듣기: 구간별 에너지·찾은 점·트랙이 들리는지
+python3 notewright.py listen take.wav                     # 녹음 듣기: 템포·구조·코드 + 악보 추정(.transcribed.json/.mid/.musicxml)
+python3 notewright.py listen take.wav --bars 9-12         # 9-12마디 확대: 드럼 스텝과 들린 음
 ```
 결과물: `<스펙 폴더>/out/<제목>/` 에 `<제목>.wav`, `.mid`, `.musicxml`(+`.pdf`), `report.json`, `stems/`, `unity/`.
 사용자 데이터(다운로드한 악기, 카탈로그, 빌드된 렌더러)는 `~/.notewright`(`NOTEWRIGHT_HOME`으로 변경).
@@ -84,7 +95,8 @@ python3 notewright.py render mysong.json --section chorus # 일부만 빠르게
 스펙 형식과 작곡/믹싱 가이드: [compose-song 스킬](skills/compose-song/SKILL.md) ·
 [spec](skills/compose-song/reference/spec.md) · [instruments](skills/compose-song/reference/instruments.md) ·
 [mixing](skills/compose-song/reference/mixing.md) · [composition](skills/compose-song/reference/composition.md) ·
-[styles](skills/compose-song/reference/styles.md) · [songwriting](skills/compose-song/reference/songwriting.md).
+[styles](skills/compose-song/reference/styles.md) · [songwriting](skills/compose-song/reference/songwriting.md) ·
+[listening](skills/compose-song/reference/listening.md).
 곡은 레퍼런스 곡에서 출발해 [songwriting.md](skills/compose-song/reference/songwriting.md)의 순서(설계표 → 훅 → 선율 → 파트 → 구간 연결 →
 `check`로 재고 고치기)로 씁니다.
 예제(스타일 카드별 템플릿): [pop](examples/pop.json) · [orchestral](examples/orchestral.json) · [mathrock](examples/mathrock.json) ·
@@ -98,9 +110,9 @@ python3 notewright.py render mysong.json --section chorus # 일부만 빠르게
 |---|---|
 | `.claude-plugin/` | 플러그인 매니페스트, 마켓플레이스 |
 | `skills/compose-song/` | Claude 작업 절차 + 참조 문서 |
-| `notewright.py`, `notewright/` | Python: 악기 카탈로그(`catalog`, `sfz`, `synthkit`), 스펙 컴파일러(`spec`), 내보내기(`midi`, `musicxml`, `export`), 엔진 빌드/실행(`engine`), CLI |
+| `notewright.py`, `notewright/` | Python: 악기 카탈로그(`catalog`, `sfz`, `synthkit`), 스펙 컴파일러(`spec`), 내보내기(`midi`, `musicxml`, `export`), 듣기 해석(`listen`), 엔진 빌드/실행(`engine`), CLI |
 | `engine/Runtime/` | 음악 엔진(C#, 재생 버전 V1·V2) — [재생 버전](engine/playback-versions.md) |
-| `engine/Renderer/` | 헤드리스 렌더러: [song.json](engine/song-json.md) → 엔진 → WAV + 리포트 |
+| `engine/Renderer/` | 헤드리스 렌더러: [song.json](engine/song-json.md) → 엔진 → WAV + 리포트, WAV 분석(`tempo`, `listen`) |
 | `engine/Tests/` | 엔진 테스트(재생 지문 포함): `bash engine/run-tests.sh` (Mono), `NOTEWRIGHT_RUNTIME=dotnet bash engine/run-tests.sh` (.NET) |
 | `data/registry.json` | 다운로드 가능한 라이브러리 목록(VSCO 2 CE, 고정 커밋) — `tools/build_vsco2_registry.py`로 생성 |
 | `examples/`, `tests/` | 예제 스펙, 플러그인 테스트(`python3 -m unittest discover -s tests`) |
@@ -130,7 +142,10 @@ python3 notewright.py render mysong.json --section chorus # 일부만 빠르게
 - 엔진은 파트당 샘플 1개를 재생: 트랙은 사용한 샘플 영역마다 파트를 하나씩 쓰고, 곡당 최대 32파트(초과 시 자동으로 영역을 합침).
 - 리버브·EQ·오토메이션·피치벤드 없음(에코, 필터, 컴프, 드라이브, 게이트, 글리치는 있음). 벨로시티 레이어는 기본 하나(재생 V3에서 악기에 `"layers": "all"`을 적으면 모든 층).
 - 악보는 박마다 32분음표/16분 셋잇단 격자로 양자화, 트랙당 최대 4성부, 트랙당 보표 1개(그랜드 스태프 없음), 빔/박 묶음은 표기 앱에 맡김.
-- Claude는 소리를 들을 수 없어 수치로 믹싱합니다. 최종 판단은 직접 들어 보고 피드백해 주세요.
+- Claude는 소리를 들을 수 없어 수치로 믹싱합니다(`listen`도 측정일 뿐 귀가 아닙니다). 최종 판단은 직접 들어 보고 피드백해 주세요.
+- 악보 추정은 근사치입니다: 믹스에서는 받아 적은 음의 약 3/4이 맞고(단선율·스템은 거의 다), 빽빽한 화음과 작은 패드는 음을 잃고,
+  같은 음 반복은 합쳐질 수 있으며, 드럼은 믹스에서 F1 0.75-0.96(지속되는 베이스 아래의 킥, 밝은 리드 아래의 스네어를 가장 많이 놓침).
+  스윙·변박에서는 템포 감지가 틀릴 수 있어 `--bpm`·`--beats-per-bar`를 주면 됩니다.
 
 ## 라이선스
 

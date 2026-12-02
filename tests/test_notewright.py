@@ -1516,6 +1516,130 @@ class Craft(unittest.TestCase):
         self.assertEqual([c["chord"] for c in meta["chords"]], ["D", "G", "C"])
 
 
+class ListenPure(unittest.TestCase):
+    """listen.py without the renderer: the beat grid, the score estimate and comparing two listens."""
+
+    def test_grid(self):
+        from notewright.listen import Grid
+        grid = Grid([1.0, 1.5, 2.0, 2.5], first=-1)            # beat -1 at 1.0 s: beat 0 at 1.5 s, 120 BPM
+        self.assertAlmostEqual(grid.seconds(0), 1.5)
+        self.assertAlmostEqual(grid.seconds(4), 3.5)              # extended past the last beat
+        self.assertAlmostEqual(grid.beat(0.5), -2)                # and before the first
+        for beat in (-1.5, 0.25, 1.75, 6):
+            self.assertAlmostEqual(grid.beat(grid.seconds(beat)), beat)
+
+    def test_transcription_is_a_spec(self):
+        from notewright import listen
+        grid = listen.Grid([i * .5 for i in range(40)])          # 120 BPM from 0 s
+        bars = [{"beat": b * 4.0, "bar": b + 1, "chord": c} for b, c in enumerate(["C", "C", "F", "G"])]
+        notes = [{"start": 0.0, "end": .5, "key": 72, "cents": 0, "velocity": .8},    # melody C5 over a held C major chord
+                 {"start": 0.0, "end": 2.0, "key": 60, "cents": 0, "velocity": .6},
+                 {"start": 0.0, "end": 2.0, "key": 64, "cents": 0, "velocity": .6},
+                 {"start": 0.01, "end": 2.0, "key": 36, "cents": 0, "velocity": .9},  # bass C2, 10 ms late: same 16th
+                 {"start": .5, "end": .76, "key": 74, "cents": 0, "velocity": .7}]
+        onsets = [[0.0, "kick+hat", .9], [.5, "hat", .4], [1.0, "snare", .8], [1.49, "kick", .7]]
+        result = listen.transcribe(notes, onsets, grid, bars, 4, 4, "C major", 120, "take")
+        data = result["spec"]
+        self.assertEqual(result["tracks"], {"melody": 2, "harmony": 2, "bass": 1, "drums": 5})
+        self.assertEqual(data["notes"]["melody"], "0 1 C5 @0.8 | 1 0.5 D5 @0.7")
+        self.assertTrue(data["notes"]["drums"].startswith("0 0.25 kick @"))
+        self.assertIn("3 0.25 kick", data["notes"]["drums"])                          # 1.49 s → beat 3
+        self.assertEqual([c["chord"] for c in data["chords"]], ["C", "F", "G"])
+        _, meta = spec.compile(json.loads(json.dumps(data)), auto_fetch=False)
+        self.assertEqual(sum(len(t["notes"]) for t in meta["tracks"]), 10)
+
+    def test_changes_between_listens(self):
+        from notewright import listen
+        old = {"sections": [{"name": "chorus", "energy": 6.0, "levelDb": -14.0}], "findings": [{"finding": "x barely lifts"}],
+               "audibility": {"lead": {"chorus": .4}}}
+        new = {"sections": [{"name": "chorus", "energy": 7.5, "levelDb": -12.5}], "findings": [], "audibility": {"lead": {"chorus": .8}}}
+        out = listen.changes(old, new)
+        self.assertEqual(out["sections"], [{"section": "chorus", "energy": 1.5, "levelDb": 1.5, "found": {"lead": .4}}])
+        self.assertEqual(out["resolved"], ["x barely lifts"])
+
+
+@unittest.skipUnless(_engine_available(), "needs the .NET SDK, Mono (Linux/macOS) or .NET Framework (Windows)")
+class Listen(unittest.TestCase):
+    """renderer listen + listen.py on a render whose notes are known."""
+
+    @classmethod
+    def setUpClass(cls):
+        from notewright import cli
+        import io
+        import contextlib
+        cls.folder = Path(tempfile.mkdtemp())
+        data = tiny_spec(bpm=112, instruments={"lead": "synth:square-lead", "drums": "synth:drum-kit", "bass": "synth:saw-bass"},
+                         tracks={"lead": {"instrument": "lead", "gain": .3}, "drums": {"instrument": "drums", "gain": .5},
+                                 "bass": {"instrument": "bass", "layer": "Bass", "gain": .5}},
+                         patterns={"beat": {"drums": {"kick": "x...x...x...x...", "snare": "....x.......x...", "hat": "x.x.x.x.x.x.x.x."}},
+                                   "tune": {"melody": "E5:1 G5 A5 G5:0.5 E5:0.5"}, "low": {"melody": "A2:2 E2:2"}},
+                         sections=[{"name": "verse", "bars": 4, "play": {"lead": "tune"}},
+                                   {"name": "chorus", "bars": 4, "play": {"lead": "tune", "drums": "beat", "bass": "low"}}])
+        cls.spec = cls.folder / "s.json"
+        cls.spec.write_text(json.dumps(data))
+        buffer = io.StringIO()
+        with contextlib.redirect_stdout(buffer):
+            code = cli.main(["render", str(cls.spec), "--out", str(cls.folder / "out"), "--no-score", "--tail", "1", "--listen"])
+        cls.render = json.loads(buffer.getvalue())
+        assert code == 0, cls.render
+
+    def run_cli(self, *argv):
+        from notewright import cli
+        import io
+        import contextlib
+        buffer = io.StringIO()
+        with contextlib.redirect_stdout(buffer):
+            code = cli.main(list(argv))
+        result = json.loads(buffer.getvalue())
+        self.assertEqual(code, 0, result)
+        return result
+
+    def test_render_listen(self):
+        heard = self.render["listen"]
+        self.assertEqual([s["name"] for s in heard["sections"]], ["verse", "chorus"])
+        verse, chorus = heard["sections"]
+        self.assertEqual((verse["bars"], chorus["bars"]), ([1, 4], [5, 8]))
+        self.assertGreater(chorus["into"]["energy"], 1)                   # drums and bass come in
+        self.assertGreaterEqual(heard["audibility"]["lead"]["verse"], .7)   # a lone square lead is found note for note
+        self.assertGreaterEqual(heard["audibility"]["drums"]["chorus"], .5)    # kick and hats; the snare hides under the lead
+        self.assertGreaterEqual(heard["audibility"]["bass"]["chorus"], .7)
+        self.assertTrue(Path(self.render["files"]["listen"]).exists())
+
+    def test_audio_only_tempo_sections_and_score(self):
+        wav = self.render["files"]["wav"]
+        result = self.run_cli("listen", wav, "--out", str(self.folder / "heard"))
+        self.assertEqual(result["kind"], "music")
+        self.assertAlmostEqual(result["tempo"]["bpm"], 112, delta=1.5)
+        self.assertEqual(result["bars"][0][0], 1)
+        self.assertEqual(len(result["sections"]), 2)
+        self.assertEqual(result["sections"][1]["bars"][0], 5)                # the drums' entry is a boundary
+        files = result["files"]
+        self.assertTrue(all(Path(files[k]).exists() for k in ("spec", "midi", "musicxml", "listen")))
+        transcribed = json.loads(Path(files["spec"]).read_text(encoding="utf-8"))
+        melody = transcribed["notes"]["melody"].split(" | ")
+        self.assertTrue(melody[0].startswith("0 1 E5"), melody[:4])
+        self.assertIn("kick", transcribed["notes"]["drums"])
+        # the same folder again: compared with the listen.json already there, nothing moved
+        again = self.run_cli("listen", wav, "--out", str(self.folder / "heard"), "--no-score")
+        self.assertEqual(again["changes"]["sections"], [])
+
+    def test_zoom_with_spec(self):
+        result = self.run_cli("listen", self.render["files"]["wav"], "--spec", str(self.spec), "--bars", "5-6", "--no-score",
+                              "--out", str(self.folder / "zoom"))
+        self.assertEqual([z["bar"] for z in result["zoom"]], [5, 6])
+        self.assertEqual(result["zoom"][0]["drums"]["kick"], "x...x...x...x...")
+        self.assertGreaterEqual(result["zoom"][0]["drums"]["hat"].count("x"), 3)      # off-beat hats; those on a kick hide in it
+        self.assertTrue(any(n.endswith("E5") for n in result["zoom"][0]["notes"]))
+
+    def test_a_short_sound(self):
+        path = self.folder / "blip.wav"
+        tone(path, seconds=.4, freq=440)
+        result = self.run_cli("listen", str(path), "--out", str(self.folder / "blip"))
+        self.assertEqual(result["kind"], "sound")
+        self.assertEqual(result["pitch"]["note"], "A4")
+        self.assertIn("attackMs", result["envelope"])
+
+
 @unittest.skipUnless(os.environ.get("NOTEWRIGHT_NETWORK_TESTS"), "set NOTEWRIGHT_NETWORK_TESTS=1 (downloads from github.com)")
 class GitDownload(unittest.TestCase):
     def test_fetch_over_git(self):

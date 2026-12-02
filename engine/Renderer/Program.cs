@@ -21,10 +21,10 @@ namespace GrazePlugin
         {
             try
             {
-                if (args.Length == 0 || (args[0] != "render" && args[0] != "plugins" && args[0] != "plugin-info" && args[0] != "tempo"))
-                    throw new ArgumentException("usage: renderer render --song song.json --out mix.wav [options] | renderer plugins | renderer plugin-info --plugin NAME | renderer tempo --audio FILE.wav");
+                if (args.Length == 0 || (args[0] != "render" && args[0] != "plugins" && args[0] != "plugin-info" && args[0] != "tempo" && args[0] != "listen"))
+                    throw new ArgumentException("usage: renderer render --song song.json --out mix.wav [options] | renderer plugins | renderer plugin-info --plugin NAME | renderer tempo --audio FILE.wav | renderer listen --audio FILE.wav");
                 var o = Options(args);
-                var report = args[0] == "plugins" ? ListPlugins(o) : args[0] == "plugin-info" ? PluginInfo(o) : args[0] == "tempo" ? Tempo(o) : Render(o);
+                var report = args[0] == "plugins" ? ListPlugins(o) : args[0] == "plugin-info" ? PluginInfo(o) : args[0] == "tempo" ? Tempo(o) : args[0] == "listen" ? Listen(o) : Render(o);
                 string json = Json.Write(report);
                 if (o.TryGetValue("report", out var path)) File.WriteAllText(path, json);
                 Print(json);
