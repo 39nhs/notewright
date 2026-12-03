@@ -19,6 +19,10 @@ namespace GrazePlugin
     {
         public static int Main(string[] args)
         {
+            // .NET Framework rejects paths over 260 characters unless these are off (read once, so before any path is used). Python
+            // passes long paths as \\?\C:\...; .NET (Core) and Mono ignore the switches.
+            AppContext.SetSwitch("Switch.System.IO.UseLegacyPathHandling", false);
+            AppContext.SetSwitch("Switch.System.IO.BlockLongPaths", false);
             try
             {
                 if (args.Length == 0 || (args[0] != "render" && args[0] != "plugins" && args[0] != "plugin-info" && args[0] != "tempo" && args[0] != "listen"))

@@ -16,7 +16,7 @@ Output (JSON on stdout; everything is also kept in `<wav name>-listen/listen.jso
 
 | Key | What it says |
 |---|---|
-| `tempo` | `source` spec / detected / given, `bpm`, `confidence` (below 0.5 the grid is a guess: give `--bpm`), `beatsPerBar` and `meter` (how 3 or 4 was chosen), `downbeatSeconds`, `adjusted` when the detector's tempo was corrected (half time, swing) with `detectedBpm` |
+| `tempo` | `source` spec / detected / given, `bpm`, `confidence` (below 0.5 the grid is a guess: give `--bpm`), `beatsPerBar` and `meter` (how 3 or 4 was chosen), `downbeatSeconds`, `adjusted` when the detector's tempo was corrected (half time, 3:2, swing) with `detectedBpm` |
 | `key`, `keyConfidence`, `tuning` | the key with its mode (major, minor, dorian, mixolydian, lydian, phrygian); `keyConfidence` is its margin over the next tonic (under 0.1: check it by ear); `centsFromA440` of a recording |
 | `overview` | level, loudness (sone, 0 dBFS taken as 100 dB SPL), sharpness (acum; ~1 soft, ~2 bright, >2.2 piercing), brightness (Hz), width, bands |
 | `sections[]` | `bars`, `time`, `energy` (0-10 **within this song**), level, loudness, brightness, sharpness, width, `onsetsPerBeat`, `drumsPerBar`, `notesPerBar`, `range`, `chords`, `repeatedBars`, and `into`: what changed from the section before (energy, levelDb, width, onsetsPerBeat, brightHz, sharpness, `topNote` in semitones) |
@@ -61,10 +61,11 @@ melody (the top line at or above G3), harmony (the rest), bass (the lowest line 
 onsets), quantized to `--grid` steps per beat (4 = 16ths, 3 or 6 for triplets), chords per bar in `"chords"`. With `--stems DIR`
 each stem becomes its own track (much cleaner than the mix). Bar 1 of the score is the first bar of the audio (`transcription.bar1`).
 
-How the grid is found: the detector's beats, then two corrections (a fast grid whose beats are mostly empty is half time; an
-unsure grid whose off-beats are louder than its beats has locked onto swung eighths), then the meter (3 or 4 beats per bar, from
-where kicks, note starts and chord changes recur) and the bar line (the beat with the most of them; on a tie, where the music
-starts). The key is two steps: the seven notes, then the home note among them (bass, long melody notes, first and last chord).
+How the grid is found: the detector's beats, then three corrections (a fast grid whose beats are mostly empty is half time;
+kicks and snares a third and two thirds into each beat, as strong as on it, mean three fast beats were read as two, as a 180 BPM
+rock song read as 120; an unsure grid whose off-beats are louder than its beats has locked onto swung eighths), then the meter
+(3 or 4 beats per bar, from where kicks, note starts and chord changes recur) and the bar line (the beat with the most of them;
+on a tie, where the music starts). The key is two steps: the seven notes, then the home note among them (bass, long melody notes, first and last chord).
 Measured blind on seven rendered songs (64-138 BPM, swung blues, 3/4, 6/8, lydian, mixolydian, ii-V bossa): tempo, meter and key
 all right; a song that rarely lands on its tonic chord wins its key by a small `keyConfidence`.
 

@@ -19,6 +19,20 @@ VST3_UNAVAILABLE = ("VST3 plugins work only on Windows x64 (the plugin host is a
                     "load VST3 plugins).")
 
 
+LONG_PATH = 200       # Windows refuses paths past 260 characters (folders past 248) unless they start with \\?\
+
+
+def extended(path) -> Path:
+    r"""An absolute path that still works past Windows' 260-character limit: \\?\C:\... (or \\?\UNC\server\share\...) once it is
+    long enough that a file inside it could pass the limit. Elsewhere, and for short paths, the path as it is. Python and the
+    renderer (Program.Main turns .NET Framework's legacy path handling off) both accept the prefixed form."""
+    path = Path(path).resolve()
+    text = str(path)
+    if os.name != "nt" or len(text) < LONG_PATH or text.startswith("\\\\?\\"):
+        return path
+    return Path("\\\\?\\UNC\\" + text[2:] if text.startswith("\\\\") else "\\\\?\\" + text)
+
+
 def home() -> Path:
     """User data: NOTEWRIGHT_HOME, else ~/.notewright. Kept across plugin updates."""
     path = Path(os.environ.get("NOTEWRIGHT_HOME") or Path.home() / ".notewright")

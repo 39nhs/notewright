@@ -403,6 +403,45 @@ def _bar_beat(item, meter, sections, where):
 
 # ---------- engine parts ----------
 
+REGION_DEFAULTS = {"DurationBeats": 4.0, "Gain": .08, "FadeInBeats": 3.5, "FadeOutBeats": .5, "Wet": 1.0, "GlitchRate": 8.0,
+                   "PitchDepth": 12.0}                              # MusicNoiseRegion's field defaults
+
+
+def _check_region(region, loop, where):
+    """What the engine checks when it builds a noise or glitch region (MusicNoiseRegion.Compile, MusicMixEffect), so check and
+    compile say it instead of the render failing with 'Invalid noise region'. A disabled region is never built."""
+    if not region.get("Enabled", True):
+        return
+    value = {}
+    for key in ("StartBeat",) + tuple(REGION_DEFAULTS):
+        raw = region.get(key, REGION_DEFAULTS.get(key))
+        if isinstance(raw, bool) or not isinstance(raw, (int, float)) or not math.isfinite(raw):
+            raise SpecError(f"{where}.{key}: must be a number")
+        value[key] = float(raw)
+    start, length, fade_in, fade_out = value["StartBeat"], value["DurationBeats"], value["FadeInBeats"], value["FadeOutBeats"]
+    if start < 0:
+        raise SpecError(f"{where}: starts before the song (beat {start:g})")
+    if length <= 0:
+        raise SpecError(f"{where}.DurationBeats (beats): must be more than 0")
+    if start + length > loop + 1e-8:
+        raise SpecError(f"{where}: ends at beat {start + length:g}, past the end of the song (beat {loop:g}); shorten 'beats'")
+    if fade_in < 0 or fade_out < 0:
+        raise SpecError(f"{where}: FadeInBeats and FadeOutBeats must be 0 or more")
+    if fade_in + fade_out > length + 1e-8:
+        unset = [k for k in ("FadeInBeats", "FadeOutBeats") if k not in region]
+        default = f" ({' and '.join(f'{k} {REGION_DEFAULTS[k]:g}' for k in unset)} by default)" if unset else ""
+        raise SpecError(f"{where}: FadeInBeats + FadeOutBeats = {fade_in + fade_out:g}{default} is longer than the region "
+                        f"({length:g} beats); set both so they fit, e.g. FadeInBeats 0 and FadeOutBeats {min(.5, length / 2):g}")
+    for key, lo, hi in (("Gain", 0, 1), ("Wet", 0, 1), ("GlitchRate", 1, 24), ("PitchDepth", 0, 24)):
+        if not lo <= value[key] <= hi:
+            raise SpecError(f"{where}.{key}: {value[key]:g} is outside {lo}-{hi}")
+    master = bool(region.get("MasterFilter", False))
+    if master and region["Kind"] < 4:
+        raise SpecError(f"{where}: MasterFilter works only with a glitch kind ({', '.join(NOISE_KINDS[4:])}), not {NOISE_KINDS[region['Kind']]}")
+    if not master and region["Kind"] in (8, 9):
+        raise SpecError(f"{where}: {NOISE_KINDS[region['Kind']]} only works as a MasterFilter (leave MasterFilter out or true)")
+
+
 def _zone_of(regions, key):
     inside = [r for r in regions if r["lo"] <= key <= r["hi"]]
     if inside:
@@ -924,6 +963,7 @@ def compile(spec, spec_dir=Path("."), auto_fetch=True, part_budget=None):
         if kind >= 4:
             out.setdefault("MasterFilter", True)
         out.setdefault("Name", f"{NOISE_KINDS[kind]}-{i + 1}")
+        _check_region(out, loop, where)
         regions.append(out)
     additive = sum(1 for r in regions if r.get("Enabled", True) and not r.get("MasterFilter", False) and r["Kind"] not in (8, 9))
 
