@@ -16,7 +16,7 @@ import math
 import re
 from pathlib import Path
 
-from . import engine, theory
+from . import engine, paths, theory
 from .notes import name as note_name
 
 FIELDS = ("rmsDb", "peakDb", "low", "lowMid", "mid", "highMid", "high", "centroidHz", "flatness", "loudness", "sharpness", "width", "onset", "tonal")
@@ -93,7 +93,7 @@ def analyze(wav, *, meta=None, seconds_at=None, start_beat=0.0, end_beat=None, s
     """Everything listen knows about a WAV (see the module docstring). meta + seconds_at: the compiled spec that made the render and
     its beat → seconds function (the render plays start_beat up to end_beat, then only its tail rings out); a render is transcribed
     only with transcribe_render (its spec is the score). Returns (summary for stdout, full report for listen.json)."""
-    wav = Path(wav).resolve()
+    wav = paths.extended(wav)
     if not wav.exists():
         raise FileNotFoundError(f"{wav} not found")
     per_bar = beats_per_bar or (meta["meter"] if meta else 4)

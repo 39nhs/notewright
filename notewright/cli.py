@@ -326,7 +326,7 @@ def cmd_new(args):
 
 def _compile(path, auto_fetch=True):
     data = specs.load(path)
-    return specs.compile(data, spec_dir=Path(path).resolve().parent, auto_fetch=auto_fetch)
+    return specs.compile(data, spec_dir=paths.extended(path).parent, auto_fetch=auto_fetch)
 
 
 def _bar_of(beat, meta):

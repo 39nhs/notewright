@@ -732,7 +732,7 @@ def _lanes(spec, where, meter, sections, master=False):
 def _file(value, spec_dir, where):
     path = Path(str(value)).expanduser()
     if not path.is_absolute():
-        path = (Path(spec_dir) / path).resolve()
+        path = paths.extended(Path(spec_dir) / path)
     if not path.exists():
         raise SpecError(f"{where}: file not found: {path}")
     return str(path)

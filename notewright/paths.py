@@ -26,9 +26,11 @@ def extended(path) -> Path:
     r"""An absolute path that still works past Windows' 260-character limit: \\?\C:\... (or \\?\UNC\server\share\...) once it is
     long enough that a file inside it could pass the limit. Elsewhere, and for short paths, the path as it is. Python and the
     renderer (Program.Main turns .NET Framework's legacy path handling off) both accept the prefixed form."""
+    if os.name == "nt" and str(path).startswith("\\\\?\\"):
+        return Path(path)                  # already extended (Path.resolve takes the prefix off again on Python 3.9)
     path = Path(path).resolve()
     text = str(path)
-    if os.name != "nt" or len(text) < LONG_PATH or text.startswith("\\\\?\\"):
+    if os.name != "nt" or len(text) < LONG_PATH:
         return path
     return Path("\\\\?\\UNC\\" + text[2:] if text.startswith("\\\\") else "\\\\?\\" + text)
 
