@@ -102,6 +102,25 @@ class Catalog(unittest.TestCase):
 
 
 class Spec(unittest.TestCase):
+    def test_regions_checked_before_render(self):
+        """What the engine refuses ('Invalid noise region') is a spec error with the reason, at check time."""
+        def regions(*items):
+            return spec.compile(tiny_spec(regions=list(items)), auto_fetch=False)[0]["regions"]
+        with self.assertRaisesRegex(spec.SpecError, r"FadeInBeats 3.5 and FadeOutBeats 0.5 by default"):
+            regions({"kind": "StutterGlitch", "bar": 2, "beats": 1})             # the engine's default fades are 4 beats long
+        with self.assertRaisesRegex(spec.SpecError, "longer than the region"):
+            regions({"kind": "White", "bar": 1, "beats": 2, "FadeInBeats": 2, "FadeOutBeats": 1})
+        with self.assertRaisesRegex(spec.SpecError, "past the end of the song"):
+            regions({"kind": "Pink", "bar": 2, "beats": 8, "FadeInBeats": 0, "FadeOutBeats": 0})
+        with self.assertRaisesRegex(spec.SpecError, "Gain: 2 is outside"):
+            regions({"kind": "White", "bar": 1, "beats": 4, "Gain": 2})
+        with self.assertRaisesRegex(spec.SpecError, "only works as a MasterFilter"):
+            regions({"kind": "BitcrushGlitch", "bar": 1, "beats": 2, "MasterFilter": False, "FadeInBeats": 0, "FadeOutBeats": 0})
+        ok = regions({"kind": "StutterGlitch", "bar": 2, "beats": 1, "FadeInBeats": 0, "FadeOutBeats": .25},
+                     {"kind": "White", "bar": 1, "beats": 4},
+                     {"kind": "StutterGlitch", "bar": 2, "beats": 1, "Enabled": False})     # never built: not checked
+        self.assertEqual(len(ok), 3)
+
     def test_compile(self):
         song, meta = spec.compile(tiny_spec(playbackVersion=2))
         self.assertEqual(song["loopBeats"], 8)
@@ -149,7 +168,8 @@ class Spec(unittest.TestCase):
 
     def test_tempo_regions_master(self):
         song, _ = spec.compile(tiny_spec(tempo=[{"bar": 2, "bpm": 90, "rampBeats": 2}],
-                                         regions=[{"kind": "PitchGlitch", "section": "a", "bar": 2, "beats": 2}],
+                                         regions=[{"kind": "PitchGlitch", "section": "a", "bar": 2, "beats": 2,
+                                                   "FadeInBeats": 0, "FadeOutBeats": .25}],
                                          master={"Drive": True, "DriveMode": "Fuzz"}))
         self.assertEqual(song["tempo"], [{"Beat": 4.0, "Bpm": 90.0, "RampBeats": 2.0}])
         self.assertEqual(song["regions"][0]["Kind"], 6)
@@ -1548,6 +1568,33 @@ class ListenPure(unittest.TestCase):
         _, meta = spec.compile(json.loads(json.dumps(data)), auto_fetch=False)
         self.assertEqual(sum(len(t["notes"]) for t in meta["tracks"]), 10)
 
+    def test_three_two_tempo(self):
+        """A 180 BPM beat the detector read as 120 (kick and snare on every fast beat) is corrected; a shuffle at 120, whose hits fall
+        on the beat and two thirds into it but not one third, is left alone."""
+        from notewright import listen
+        fast = 60 / 180
+        hits = ([[i * fast, "kick" if i % 2 == 0 else "snare", .8] for i in range(96)]
+                + [[i * fast + fast / 2, "hat", .3] for i in range(96)])
+        detected = {"bpm": 120.0, "confidence": 1.0, "drift": 0.0, "downbeatIndex": 0, "beatSeconds": [i * .5 for i in range(64)]}
+        beats, reason = listen._correct_tempo(detected, sorted(hits), 32.0)
+        self.assertAlmostEqual(beats["bpm"], 180, delta=1)
+        self.assertIn("3:2", reason)
+        self.assertEqual(listen._correct_tempo(detected, sorted(hits), 32.0, max_bpm=170)[1], None)    # 180 is out of range
+        shuffle = ([[i * .5, "kick" if i % 2 == 0 else "snare", .8] for i in range(64)]
+                   + [[i * .5 + 1 / 3, "kick", .5] for i in range(0, 64, 4)] + [[i * .5 + 1 / 3, "hat", .3] for i in range(64)])
+        self.assertEqual(listen._correct_tempo(detected, sorted(shuffle), 32.0), (detected, None))
+
+    def test_extended_paths(self):
+        from notewright import paths
+        short = Path(tempfile.gettempdir()) / "x"
+        self.assertEqual(paths.extended(short), short.resolve())
+        long = Path(tempfile.gettempdir()).resolve().joinpath(*["folder_name_0123456789"] * 12)
+        if os.name == "nt":
+            self.assertTrue(str(paths.extended(long)).startswith("\\\\?\\"))
+            self.assertEqual(paths.extended(paths.extended(long)), paths.extended(long))        # once
+        else:
+            self.assertEqual(paths.extended(long), long)
+
     def test_changes_between_listens(self):
         from notewright import listen
         old = {"sections": [{"name": "chorus", "energy": 6.0, "levelDb": -14.0}], "findings": [{"finding": "x barely lifts"}],
@@ -1604,6 +1651,14 @@ class Listen(unittest.TestCase):
         self.assertGreaterEqual(heard["audibility"]["drums"]["chorus"], .5)    # kick and hats; the snare hides under the lead
         self.assertGreaterEqual(heard["audibility"]["bass"]["chorus"], .7)
         self.assertTrue(Path(self.render["files"]["listen"]).exists())
+
+    def test_bars_render_listen_in_a_long_folder(self):
+        """render --bars --listen hears only the sections in that range, and works past Windows' 260-character path limit."""
+        folder = self.folder.joinpath(*["a_long_folder_name_0123456789"] * 9)
+        result = self.run_cli("render", str(self.spec), "--out", str(folder), "--no-score", "--tail", "1", "--bars", "5-6", "--listen")
+        self.assertGreater(len(result["files"]["wav"]), 260)
+        self.assertEqual([(s["name"], s["bars"]) for s in result["listen"]["sections"]], [("chorus", [5, 6])])
+        self.assertTrue(os.path.exists(result["files"]["listen"]))
 
     def test_audio_only_tempo_sections_and_score(self):
         wav = self.render["files"]["wav"]

@@ -16,7 +16,7 @@ import math
 import re
 from pathlib import Path
 
-from . import engine, theory
+from . import engine, paths, theory
 from .notes import name as note_name
 
 FIELDS = ("rmsDb", "peakDb", "low", "lowMid", "mid", "highMid", "high", "centroidHz", "flatness", "loudness", "sharpness", "width", "onset", "tonal")
@@ -88,12 +88,12 @@ class Grid:
 
 # ---------- analysis ----------
 
-def analyze(wav, *, meta=None, seconds_at=None, start_beat=0.0, stems_dir=None, beats_per_bar=None, min_bpm=60, max_bpm=200,
+def analyze(wav, *, meta=None, seconds_at=None, start_beat=0.0, end_beat=None, stems_dir=None, beats_per_bar=None, min_bpm=60, max_bpm=200,
             bpm=None, grid_division=4, transcribe_render=False, compare=None, zoom=None, voices=6):
     """Everything listen knows about a WAV (see the module docstring). meta + seconds_at: the compiled spec that made the render and
-    its beat → seconds function (the render starts at start_beat); a render is transcribed only with transcribe_render (its spec is
-    the score). Returns (summary for stdout, full report for listen.json)."""
-    wav = Path(wav).resolve()
+    its beat → seconds function (the render plays start_beat up to end_beat, then only its tail rings out); a render is transcribed
+    only with transcribe_render (its spec is the score). Returns (summary for stdout, full report for listen.json)."""
+    wav = paths.extended(wav)
     if not wav.exists():
         raise FileNotFoundError(f"{wav} not found")
     per_bar = beats_per_bar or (meta["meter"] if meta else 4)
@@ -106,7 +106,7 @@ def analyze(wav, *, meta=None, seconds_at=None, start_beat=0.0, stems_dir=None, 
     if bpm and meta is None:
         detected = _beats_at(bpm, raw["onsets"], seconds, per_bar, detected)
     elif meta is None and detected:
-        detected, adjusted = _correct_tempo(detected, raw["onsets"], seconds)
+        detected, adjusted = _correct_tempo(detected, raw["onsets"], seconds, max_bpm)
 
     # what kind of audio: a song (bars and sections) or a sound (envelope and timbre)
     steady = detected and detected["confidence"] >= .3
@@ -126,7 +126,8 @@ def analyze(wav, *, meta=None, seconds_at=None, start_beat=0.0, stems_dir=None, 
         beats = list(range(int(math.floor(start_beat)), int(math.ceil(last)) + 2))
         grid = Grid([seconds_at(b) - offset for b in beats], beats[0])
         starts = meta.get("barStarts") or [b * per_bar for b in range(int(meta["loop"] // per_bar) + 1)]
-        bar_starts = [b for b in starts if b < meta["loop"]] + [meta["loop"]]
+        stop = min(meta["loop"], end_beat) if end_beat is not None else meta["loop"]
+        bar_starts = [b for b in starts if b < stop - 1e-6] + [stop]
         tempo = {"source": "spec", "bpm": meta["bpm"], "beatsPerBar": per_bar}
         if detected:
             tempo["detectedBpm"] = detected["bpm"]
@@ -146,9 +147,9 @@ def analyze(wav, *, meta=None, seconds_at=None, start_beat=0.0, stems_dir=None, 
         while down - per_bar >= 0 and times[down - per_bar] >= sound - .15:
             down -= per_bar
         grid = Grid(times, -down)
-        end_beat = grid.beat(seconds)
+        last_beat = grid.beat(seconds)
         first_bar = math.floor(grid.beat(0) / per_bar)
-        bar_starts = [b * per_bar for b in range(first_bar, int(math.ceil(end_beat / per_bar)) + 1)]
+        bar_starts = [b * per_bar for b in range(first_bar, int(math.ceil(last_beat / per_bar)) + 1)]
         while len(bar_starts) > 2 and grid.seconds(bar_starts[-2]) > seconds - .5 * (grid.seconds(bar_starts[-1]) - grid.seconds(bar_starts[-2])):
             bar_starts.pop()                          # the last bar is mostly past the end of the file
         if len(bar_starts) > 2 and grid.seconds(bar_starts[1]) < .25 * (grid.seconds(bar_starts[2]) - grid.seconds(bar_starts[1])):
@@ -178,8 +179,12 @@ def analyze(wav, *, meta=None, seconds_at=None, start_beat=0.0, stems_dir=None, 
     # ---- sections
     if meta is not None:
         sections = []
-        for s in meta["sections"]:
-            a, b = _bar_index(bars, s["beat"]), _bar_index(bars, s["beat"] + s["beats"] - 1e-6)
+        heard_from, heard_to = bars[0]["beat"], bars[-1]["beat"] + bars[-1]["beats"]
+        for s in meta["sections"]:                    # clipped to the bars heard (a --bars or --section render plays part of one)
+            first, last = max(s["beat"], heard_from), min(s["beat"] + s["beats"], heard_to)
+            if last - first < 1e-6:
+                continue
+            a, b = _bar_index(bars, first), _bar_index(bars, last - 1e-6)
             if a is None or b is None:
                 continue
             sections.append({"name": s["name"], "from": a, "to": b})
@@ -265,10 +270,24 @@ def _accent(onsets, period, phase):
     return (sum(on) / len(on) if on else 0) / mean_off if mean_off > 0 else 2.0
 
 
-def _correct_tempo(detected, onsets, seconds):
-    """The detector's octave and swing slips, fixed: a fast grid whose beats are mostly empty is half time (slow ballads, orchestral,
-    ambient), and an unsure grid whose off-beats are louder than its beats has locked onto swung eighths (try 2/3, 1/2, 3/4 of it).
-    Checked on rendered songs at 64, 80 and swung 96 BPM, and on straight songs, which it leaves alone. Returns (beats, reason)."""
+def _thirds(onsets, period, phase):
+    """Kick and snare strength at the beat, at a third and two thirds of it, and halfway: (third / beat, half / third, hits)."""
+    bins = [0.0] * 12
+    hits = 0
+    for o in onsets:
+        if "kick" in o[1] or "snare" in o[1]:
+            bins[int(round((o[0] - phase) % period / period * 12)) % 12] += o[2]
+            hits += 1
+    third = min(bins[4], bins[8])
+    return third / bins[0] if bins[0] > 0 else 0.0, bins[6] / third if third > 0 else 9.0, hits
+
+
+def _correct_tempo(detected, onsets, seconds, max_bpm=200):
+    """The detector's octave, 3:2 and swing slips, fixed: a fast grid whose beats are mostly empty is half time (slow ballads,
+    orchestral, ambient); kicks and snares as strong a third and two thirds into each beat as on it, and not halfway, mean the
+    detector took three fast beats for two (a 180 BPM rock song read as 120: the beat is 3/2 as fast); an unsure grid whose off-beats
+    are louder than its beats has locked onto swung eighths (try 2/3, 1/2, 3/4 of it). Checked on rendered songs at 64, 80 and swung
+    96 BPM, on a 180 BPM band recording and its remake, and on straight songs, which it leaves alone. Returns (beats, reason)."""
     bpm, conf = detected["bpm"], detected["confidence"]
     period = 60.0 / bpm
     times = detected["beatSeconds"]
@@ -280,6 +299,16 @@ def _correct_tempo(detected, onsets, seconds):
         half = max((times[0::2], times[1::2]), key=on_beats)
         beats = dict(detected, bpm=round(bpm / 2, 2), beatSeconds=half, downbeatIndex=0, detectedBpm=bpm)
         return beats, f"half time: only {per_beat:.2f} onsets per detected beat"
+    if bpm * 1.5 <= max_bpm:
+        _, phase = _grid_fit(onsets, period)
+        third, half, hits = _thirds(onsets, period, phase)
+        if hits >= 32 and third >= .6 and half <= .5:
+            new_bpm, phase = _refine(onsets, bpm * 1.5)
+            p = 60.0 / new_bpm
+            grid = [phase + k * p for k in range(int((seconds - phase) / p) + 2)]
+            beats = dict(detected, bpm=round(new_bpm, 2), beatSeconds=grid, downbeatIndex=0, drift=0.0, detectedBpm=bpm)
+            return beats, (f"3:2: kicks and snares fall a third and two thirds into each detected beat ({third:.2f} of the beat's), "
+                           "so the beat is 3/2 as fast")
     if conf < .8:
         _, phase = _grid_fit(onsets, period)
         if _accent(onsets, period, phase) < .85:

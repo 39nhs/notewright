@@ -236,7 +236,7 @@ def cmd_midi(args):
 
 def cmd_tempo(args):
     """Tempo and beats of a recording, and how to line it up in a spec."""
-    report = engine.tempo(Path(args.file).resolve(), args.beats_per_bar, args.min, args.max)
+    report = engine.tempo(paths.extended(args.file), args.beats_per_bar, args.min, args.max)
     beats = report.pop("beatSeconds")
     report["firstBeats"] = beats[:16]
     if report["confidence"] < .3:
@@ -249,7 +249,7 @@ def cmd_tempo(args):
     return 0
 
 
-def _listen(wav, out_dir, *, meta=None, start_beat=0.0, stems_dir=None, score=True, compare=None, **options):
+def _listen(wav, out_dir, *, meta=None, start_beat=0.0, end_beat=None, stems_dir=None, score=True, compare=None, **options):
     """Runs listen.analyze, keeps the full result in <out_dir>/listen.json (compared with the one already there) and writes the score
     estimate. Returns the summary for stdout."""
     seconds_at = (lambda beat: _seconds_at(beat, meta["bpm"], meta["tempo"])) if meta else None
@@ -257,7 +257,7 @@ def _listen(wav, out_dir, *, meta=None, start_beat=0.0, stems_dir=None, score=Tr
     saved = out_dir / "listen.json"
     if compare is None and saved.exists():
         compare = saved
-    report, full = listen.analyze(wav, meta=meta, seconds_at=seconds_at, start_beat=start_beat, stems_dir=stems_dir, compare=compare,
+    report, full = listen.analyze(wav, meta=meta, seconds_at=seconds_at, start_beat=start_beat, end_beat=end_beat, stems_dir=stems_dir, compare=compare,
                                   **options)
     files = {"listen": str(saved)}
     if full.get("transcription") and score:
@@ -272,16 +272,16 @@ def _listen(wav, out_dir, *, meta=None, start_beat=0.0, stems_dir=None, score=Tr
 
 def cmd_listen(args):
     """What a WAV sounds like, for Claude, which cannot hear it: bars, sections, findings, a score estimate (listen.py)."""
-    wav = Path(args.file).resolve()
+    wav = paths.extended(args.file)
     meta, start = None, 0.0
     if args.spec:
-        _, meta = _compile(Path(args.spec).resolve())
+        _, meta = _compile(paths.extended(args.spec))
         if args.start_bar:
             starts = meta.get("barStarts") or [b * meta["meter"] for b in range(int(meta["loop"] // meta["meter"]) + 1)]
             if not 1 <= args.start_bar <= len(starts):
                 raise SystemExit(f"--start-bar: the spec has {len(starts)} bars")
             start = starts[args.start_bar - 1]
-    out_dir = Path(args.out).resolve() if args.out else wav.parent / f"{wav.stem}-listen"
+    out_dir = paths.extended(args.out if args.out else wav.parent / f"{wav.stem}-listen")
     report = _listen(wav, out_dir, meta=meta, start_beat=start, stems_dir=args.stems, score=not args.no_score, compare=args.compare,
                      beats_per_bar=args.beats_per_bar, min_bpm=args.min, max_bpm=args.max, bpm=args.bpm, grid_division=args.grid, zoom=args.bars,
                      voices=args.voices)
@@ -326,7 +326,7 @@ def cmd_new(args):
 
 def _compile(path, auto_fetch=True):
     data = specs.load(path)
-    return specs.compile(data, spec_dir=Path(path).resolve().parent, auto_fetch=auto_fetch)
+    return specs.compile(data, spec_dir=paths.extended(path).parent, auto_fetch=auto_fetch)
 
 
 def _bar_of(beat, meta):
@@ -514,11 +514,11 @@ def _advice(report, meta, sections, per_second=None, tail=0.0):
 
 
 def cmd_render(args):
-    spec_path = Path(args.spec).resolve()
+    spec_path = paths.extended(args.spec)
     song, meta = _compile(spec_path)
     output = meta["output"]
     slug = _slug(args.name or meta["title"])
-    out_dir = Path(args.out).resolve() if args.out else spec_path.parent / "out" / slug
+    out_dir = paths.extended(args.out if args.out else spec_path.parent / "out" / slug)
     out_dir.mkdir(parents=True, exist_ok=True)
     song_path = out_dir / f"{slug}.song.json"
     song_path.write_text(json.dumps(song, ensure_ascii=False), encoding="utf-8")
@@ -598,10 +598,10 @@ def cmd_render(args):
                                                              advice=result["advice"]), indent=1), encoding="utf-8")
         result["files"]["report"] = str(out_dir / "report.json")
         if args.listen:
-            heard = _listen(Path(report["out"]), out_dir, meta=meta, start_beat=range_start, stems_dir=out_dir / "stems" if args.stems else None,
+            heard = _listen(Path(report["out"]), out_dir, meta=meta, start_beat=range_start, end_beat=range_end, stems_dir=out_dir / "stems" if args.stems else None,
                             score=False)
             result["listen"] = {k: heard[k] for k in ("sections", "findings", "audibility", "stems", "changes") if heard.get(k)}
-            for s in result["listen"]["sections"]:
+            for s in result["listen"].get("sections", []):
                 for key in ("from", "to", "top", "seconds"):
                     s.pop(key, None)
             result["files"]["listen"] = heard["files"]["listen"]
@@ -687,10 +687,10 @@ def _write_mml(meta, games, dynamics, out_dir, slug, files, compare=None, instru
 
 def cmd_mml(args):
     """Game MML from a spec (no renderer needed): Mabinogi, Mabinogi Mobile or Lost Ark."""
-    spec_path = Path(args.spec).resolve()
+    spec_path = paths.extended(args.spec)
     song, meta = _compile(spec_path)
     slug = _slug(meta["title"])
-    out_dir = Path(args.out).resolve() if args.out else spec_path.parent / "out" / slug
+    out_dir = paths.extended(args.out if args.out else spec_path.parent / "out" / slug)
     out_dir.mkdir(parents=True, exist_ok=True)
     files = {}
     summary = _write_mml(meta, args.game, args.dynamics, out_dir, slug, files, spec_path if args.compare else None, args.instrument,

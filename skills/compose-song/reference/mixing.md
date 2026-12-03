@@ -57,7 +57,8 @@ For orchestral music: melody instrument loudest, strings pad -4 to -8, harp/arpe
 - **Grit/character:** track `drive` 6–18 dB (`Soft` warm, `Hard` aggressive, `Fold` metallic, `Fuzz` broken); master `Drive`
   with `DriveMix` < 1 for parallel saturation; `CrushBits` 6–10 for lo-fi/chiptune.
 - **Movement:** `Gate` with `GatePattern` (`"x.x.xx.x"`) for trance/side-chain style chops; glitch `regions` for transitions
-  (StutterGlitch / PitchGlitch over the last 1–2 beats before a drop); White/Pink noise regions as risers (`FadeInBeats` ≈
+  (StutterGlitch / PitchGlitch over the last 1–2 beats before a drop, with `FadeInBeats` 0 and a short `FadeOutBeats`: the
+  default fades are 4 beats long); White/Pink noise regions as risers (`FadeInBeats` ≈
   length).
 - **808 slides:** `glide` 0.04–0.12 on the bass track and overlapping notes.
 - **Changes over time:** `automation` lanes for builds (volume swells, a `lowpass` opening over 8 bars into the drop, more

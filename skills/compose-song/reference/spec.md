@@ -308,12 +308,14 @@ On Windows:
 ## regions (noise and glitch effects over a time range)
 
 ```jsonc
-{"kind": "PitchGlitch", "bar": 16, "beats": 2, "Wet": 1, "GlitchRate": 8, "PitchDepth": 12}
+{"kind": "PitchGlitch", "bar": 16, "beats": 2, "Wet": 1, "GlitchRate": 8, "PitchDepth": 12, "FadeInBeats": 0, "FadeOutBeats": 0.25}
 ```
 `kind`: `White Pink Brown` (noise risers: `Gain`, `FadeInBeats`, `FadeOutBeats`, `Seed`) or glitch filters
 `SlowingGlitch AcceleratingGlitch PitchGlitch StutterGlitch BitcrushGlitch GateGlitch` (`Wet`, `GlitchRate` 1-24, `PitchDepth`
 0-24; they process the mix, `MasterFilter` defaults to true). Position with `bar`/`beat`/`section`, length with `beats`
-(or `DurationBeats`). Additive noise regions count toward the 32-part limit.
+(or `DurationBeats`, default 4). The fades default to `FadeInBeats` 3.5 + `FadeOutBeats` 0.5 (a 4-beat riser) and must fit in
+the region: a shorter one (a 1-beat stutter) sets both. A region must end by the end of the song. `check` reports all of this
+before rendering. Additive noise regions count toward the 32-part limit.
 
 ## What `check` / `render` report
 
