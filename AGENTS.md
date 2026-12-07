@@ -23,6 +23,7 @@ headless renderer) renders WAV, stems, MIDI, MusicXML/PDF and Unity song folders
 |---|---|
 | `.claude-plugin/` | plugin manifest + marketplace (keep `version` in plugin.json current) |
 | `skills/compose-song/` | the skill Claude follows (SKILL.md + reference/) |
+| `skills/fix-transcription/` | the skill for correcting an automatic transcription (a MIDI) against the recording it was made from (SKILL.md + reference/), with its helper scripts in `scripts/`: `ear.py` (measures the recording per pitch and cell, compares it with the MIDI and with a render), `fix_template.py` (skeleton of a per-song correction script), `midi_io.py` (MIDI read/write) |
 | `notewright.py`, `notewright/` | Python CLI: catalog/sfz/synthkit (instruments), spec (compiler), theory + compose (keys, chords, generated parts, polymeter; the engine's MusicTheory and MusicComposeAssist in Python so specs compile without the renderer), musiccheck (music checks), midi + midiread (MIDI out/in), mml (Mabinogi / Lost Ark MML), musicxml, export, listen (reads `renderer listen` output into bars, sections, findings and a score estimate), engine (build + run) |
 | `engine/Runtime/` | the music engine (C#, namespace `Graze.Presentation.Audio`): `Engine/` playback, `Mixing/` effects and automation, `Song/` song data, `Composing/` patterns and music theory; the few Unity types it names come from `engine/Stubs/UnityStubs.cs` |
 | `engine/Renderer/` | headless renderer: song.json → engine → WAV + JSON report; `Analysis.cs` (bands, width, LUFS of every render; it only reads the audio), `Tempo.cs` (tempo/beat detection of a WAV), `Listen.cs` (what a WAV sounds like: feature frames, onsets with a drum guess, transcribed notes, envelope; read by `notewright/listen.py`), `Vst3.cs` scans, resolves and prepares VST3 plugins (Windows x64) |
@@ -41,6 +42,9 @@ headless renderer) renders WAV, stems, MIDI, MusicXML/PDF and Unity song folders
   write it in a spec, `check` validates it and `render` plays it.
 - Python: standard library only, 3.9+, Windows/macOS/Linux. Every CLI command prints one JSON document on stdout; progress and
   downloads go to stderr. No `bin/` folder (claude.ai cannot install plugins that have one).
+  The one exception is `skills/*/scripts/`: helper scripts a skill runs directly may need numpy and scipy and print plain
+  text. Their SKILL.md must say so and how to get them (ask before installing on the user's computer), and nothing under
+  `notewright/` may import them or depend on those packages.
 - Never commit audio samples or downloaded libraries; users' data lives in `~/.notewright` (`NOTEWRIGHT_HOME`).
   Registry instrument ids are public API: do not rename ids users may already have in specs.
 - Code is licensed GPL-3.0-only (`LICENSE`); keep `license` in plugin.json and the README in line with it.
@@ -64,7 +68,8 @@ headless renderer) renders WAV, stems, MIDI, MusicXML/PDF and Unity song folders
   merge commit; never force-push `main`. Commit messages: `<scope>: <summary>` (scopes: plugin, engine, skill, instruments,
   docs, ci, release, merge).
 - Before pushing: `python3 -m unittest discover -s tests` (renders through the engine; needs the .NET SDK or Mono on
-  Linux/macOS) and, when `engine/` changed, `bash engine/run-tests.sh` on Mono and with `NOTEWRIGHT_RUNTIME=dotnet`.
+  Linux/macOS; the measurement tests of `tests/test_fix_transcription.py` are skipped without numpy and scipy, so run
+  them where both are installed: CI does not install them) and, when `engine/` changed, `bash engine/run-tests.sh` on Mono and with `NOTEWRIGHT_RUNTIME=dotnet`.
   CI (`.github/workflows/plugin.yml`) runs all of them and checks that Mono and .NET render byte-identical WAVs.
 - Releases: bump `.claude-plugin/plugin.json` `version` and `notewright/__init__.py` `__version__` together (a test checks;
   new playback version = MINOR) and tag `vX.Y.Z` on `main`; pushed tags

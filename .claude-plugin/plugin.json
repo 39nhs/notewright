@@ -1,10 +1,10 @@
 {
   "name": "notewright",
-  "version": "0.3.18",
-  "description": "Recommended model: Fable. Compose, arrange and mix songs with the com.graze.music engine (playback V3) and export WAV, stems, MIDI, MusicXML/PDF score, Unity song folders and game MML (Mabinogi, Lost Ark). Checks the music before rendering (key, clashes, ranges), analyses every render (loudness, frequency bands, width, masking), listens to renders, recordings and sound effects (sections, energy, buried tracks, findings with fixes) and estimates a score from audio, generates accompaniment from chords, supports polymeter and reads reference MIDI and audio. Finds instruments automatically (built-in synths, VSCO 2 CE orchestral samples) or uses SFZ/WAV instruments on your computer; on Windows x64 also installed VST3 instruments and effects.",
+  "version": "0.3.19",
+  "description": "Recommended model: Fable. Compose, arrange and mix songs with the com.graze.music engine (playback V3) and export WAV, stems, MIDI, MusicXML/PDF score, Unity song folders and game MML (Mabinogi, Lost Ark). Checks the music before rendering (key, clashes, ranges), analyses every render (loudness, frequency bands, width, masking), listens to renders, recordings and sound effects (sections, energy, buried tracks, findings with fixes) and estimates a score from audio, generates accompaniment from chords, supports polymeter and reads reference MIDI and audio. A second skill corrects an automatic transcription (MIDI) against its recording: missing and wrong notes, octaves, tempo and bar lines, consistent instruments. Finds instruments automatically (built-in synths, VSCO 2 CE orchestral samples) or uses SFZ/WAV instruments on your computer; on Windows x64 also installed VST3 instruments and effects.",
   "author": {"name": "39nhs"},
   "homepage": "https://github.com/39nhs/notewright",
   "repository": "https://github.com/39nhs/notewright",
   "license": "GPL-3.0-only",
-  "keywords": ["music", "composition", "audio", "wav", "midi", "musicxml", "sfz", "vst3", "polymeter", "mml", "mabinogi", "lostark", "unity"]
+  "keywords": ["music", "composition", "transcription", "audio", "wav", "midi", "musicxml", "sfz", "vst3", "polymeter", "mml", "mabinogi", "lostark", "unity"]
 }
