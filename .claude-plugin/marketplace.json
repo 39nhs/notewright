@@ -6,7 +6,7 @@
     {
       "name": "notewright",
       "source": "./",
-      "description": "Compose and mix songs with the com.graze.music engine; export WAV, stems, MIDI, MusicXML/PDF and Unity song folders. Recommended model: Fable."
+      "description": "Compose and mix songs with the com.graze.music engine; export WAV, stems, MIDI, MusicXML/PDF and Unity song folders; correct automatic transcriptions against the recording. Recommended model: Fable."
     }
   ]
 }

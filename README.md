@@ -45,7 +45,11 @@ Claude가 **com.graze.music 엔진(재생 V3)** 으로 곡을 작곡·편곡·�
    - 코드 진행만 쓰면 반주 생성: 보이싱(부드러운 성부 진행)·베이스 라인(루트·5도·옥타브·워킹)·아르페지오·드럼 그루브(홀수 박자 묶음을 따름)
    - **폴리미터**: 마디와 다른 길이로 도는 리프(`cycle`), 레인마다 길이가 다른 드럼(`polymeter`), 곡 전체로 이어지는 주기(`align: song`)
    - 레퍼런스: MIDI 파일의 템포·박자·조성·마디별 코드 읽기와 스펙 변환(`midi`), 녹음의 템포·박 감지(`tempo`), 녹음의 구조·코드·악보 추정(`listen`)
-5. **출력**: WAV(48 kHz 24-bit 기본) · 트랙별 스템 · MIDI · MusicXML 악보 · PDF 악보(MuseScore 설치 시) · Unity `SongJsonBuilder` 폴더 ·
+5. **채보 보정(`fix-transcription` 스킬)**: 악보 AI가 녹음을 받아 적은 MIDI를 그 녹음과 대조해 고칩니다 — 녹음을 마디·칸(16분) 격자 위에서
+   음높이 하나씩 재서 빠진 음·없는 음·옥타브가 틀린 음·토막 난 긴 음을 찾고, 템포·첫 박·못갖춘마디·스윙을 바로잡고, 10초마다 바뀌는
+   악기 이름표를 역할(가락·화음·베이스·드럼)별 트랙으로 정리합니다. 넣은 음은 세기로 출처를 남기고(100 채보 · 78 측정 · 64 추론),
+   고친 곳과 확신이 낮은 곳을 적은 수정 내역을 함께 냅니다. 보조 스크립트(`skills/fix-transcription/scripts/ear.py`)는 numpy·scipy가 필요합니다
+6. **출력**: WAV(48 kHz 24-bit 기본) · 트랙별 스템 · MIDI · MusicXML 악보 · PDF 악보(MuseScore 설치 시) · Unity `SongJsonBuilder` 폴더 ·
    **게임 연주용 MML**(마비노기 PC·모바일, 로스트아크: 트랙마다 `MML@멜로디,화음1,화음2;`, 글자 수 제한에 맞춰 마디 단위로 나눔, 드럼은 n코드. 로스트아크는 게임이 지우는 3·6·12·24·48분 음가를 쓰지 않고 셋잇단을 64분 격자에 맞춤, `mml --compare`로 게임이 읽는 그대로의 비교용 스펙. 로스트아크 악기 음역 검사: 음역 밖 음은 마디와 함께 경고하고, 음역에 맞는 악기를 추천하며, `--range octave`로 옥타브 보정)
 
 ## 설치
@@ -110,6 +114,7 @@ python3 notewright.py listen take.wav --bars 9-12         # 9-12마디 확대: �
 |---|---|
 | `.claude-plugin/` | 플러그인 매니페스트, 마켓플레이스 |
 | `skills/compose-song/` | Claude 작업 절차 + 참조 문서 |
+| `skills/fix-transcription/` | 채보 보정 스킬: 절차 + 참조 문서(방법·함정·보고 꼴) + 보조 스크립트(`scripts/ear.py` 측정, `fix_template.py`, `midi_io.py`) |
 | `notewright.py`, `notewright/` | Python: 악기 카탈로그(`catalog`, `sfz`, `synthkit`), 스펙 컴파일러(`spec`), 내보내기(`midi`, `musicxml`, `export`), 듣기 해석(`listen`), 엔진 빌드/실행(`engine`), CLI |
 | `engine/Runtime/` | 음악 엔진(C#, 재생 버전 V1·V2) — [재생 버전](engine/playback-versions.md) |
 | `engine/Renderer/` | 헤드리스 렌더러: [song.json](engine/song-json.md) → 엔진 → WAV + 리포트, WAV 분석(`tempo`, `listen`) |
@@ -134,6 +139,9 @@ python3 notewright.py listen take.wav --bars 9-12         # 9-12마디 확대: �
 - `setup`/`doctor`는 위 악기 주소에 접속되는지 확인합니다(작은 파일 1개 요청, 또는 `git ls-remote`). `setup`은 `~/.notewright`에 `setup.json`(점검 결과 캐시)과 `runtime.json`(검증된 런타임)을 씁니다.
 - 플러그인이 시스템 패키지를 직접 설치하지는 않습니다. claude.ai·Cowork 같은 일회용 실행 환경에서는 스킬 안내에 따라 Claude가
   `dotnet-sdk-8.0`을 OS 패키지 저장소에서 설치할 수 있고, 내 컴퓨터에서는 설치 명령을 알려 주기만 합니다.
+- `fix-transcription` 스킬의 보조 스크립트는 numpy·scipy를 씁니다(그림은 matplotlib). 플러그인이 직접 받지는 않고, 없으면 스킬 안내에 따라
+  Claude가 내 컴퓨터에서는 설치 명령(`python3 -m pip install numpy scipy`, `https://pypi.org`)을 알려 주고 물어본 뒤에, 일회용 실행 환경에서는 직접 설치합니다.
+  작곡·렌더(`notewright.py`)는 계속 표준 라이브러리만 씁니다.
 - 위 파일과 빌드된 렌더러, 악기 카탈로그는 `~/.notewright`(`NOTEWRIGHT_HOME`)에 저장합니다. 렌더 결과는 스펙 폴더의 `out/`에 씁니다.
 - `instruments scan`은 사용자가 지정한 폴더만 읽습니다. `render --pdf`는 설치된 MuseScore를 실행합니다.
 

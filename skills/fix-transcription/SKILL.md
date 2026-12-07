@@ -1,0 +1,110 @@
+---
+name: fix-transcription
+description: Correct an automatic transcription (a MIDI written by a transcription model such as Basic Pitch, MT3 or notewright's own `listen`) against the recording it was made from - measure the audio on a bar/cell grid, find the notes that are missing, wrong, an octave off or not there at all, sort the notes into consistent instruments (lead, chords, bass, drums), and deliver a corrected MIDI with a note on every change and on what is still uncertain. Use when the user has a recording plus a transcribed MIDI/score and says it has missing notes, wrong notes, inconsistent instruments, a late start, wrong tempo or bar lines, or asks to check, repair, clean up or "listen and fix" a transcription (채보 보정, 빠진 음, 악기 일관성, 악보 AI).
+---
+
+# Fix a transcription by measuring the recording
+
+A transcription model writes most of the right pitch names and gets the rest wrong in ways that repeat from song to song:
+instrument labels that change every few seconds, bass overtones written as chords, kicks written as bass notes, long notes
+chopped into 16ths, whole lines an octave off, sections with no drums, a tempo map that wobbles, a late start. You cannot hear.
+You measure: one pitch at a time, straight from the waveform, on the song's own grid - and you only change what a measurement
+or a repeat of the same passage supports.
+
+Work **one song at a time, bar by bar**. Do not run one script over a folder of songs: every rule that was right for one song
+was wrong for another (see [reference/pitfalls.md](reference/pitfalls.md)).
+
+## Tools
+
+```
+python3 "<skill>/scripts/ear.py" <song folder> [--mid FILE] <command> ...        # --help lists the commands
+```
+
+`<skill>` is this skill's folder (in the notewright plugin: `${CLAUDE_PLUGIN_ROOT}/skills/fix-transcription`); on Windows use
+`python` instead of `python3`. Unlike the notewright CLI these helper scripts print plain text tables, not JSON, and are not
+standard-library only: they need Python 3.9+, `numpy` and `scipy` (`view` also `matplotlib`). If those are missing: on the
+user's own computer, tell the user the command (`python3 -m pip install numpy scipy`) and ask before installing; in a
+disposable sandbox (claude.ai chat, Cowork, a cloud session), install them yourself. Input audio is WAV: convert mp3/ogg with
+whatever the computer already has (ffmpeg, a DAW export) - ask before installing a converter.
+
+The song folder holds `original.wav`, the transcription `.mid` and `song.json` (`bpm`, `num`, `t0`, `shift`, optional `swing`,
+`pickup_beats`, `mid`). A bar is `num * 4` **cells** (16 in 4/4); bars count from 1, cells from 0. Levels are dB of a single
+pitch and compare only within one song.
+
+| Command | What it answers |
+|---|---|
+| `start` | writes `song.json` from the MIDI (tempo, meter, the transcriber's start offset), lists the tracks, builds `spec.npz` |
+| `tempo [--bpm B --span S]` | the real tempo, the beat phase, and which beat is beat 1 (kick / snare / highs per beat) |
+| `offset` | how late the MIDI is against the audio, whole song and per 20 s (a drift shows as different values) |
+| `onsets <bar> [n] [--summary]` | how far real hits sit from the grid: swing shows as odd cells late, a wrong `t0` as all cells off |
+| `form` | bars that sound alike (repeats) and how many notes each track has per bar (holes show at once) |
+| `tracks` / `dump <bars>` / `drums <bars>` | what the transcription says, on the grid |
+| `hear <bars>` | pitches that newly sound per cell vs the transcription (`=` both, `?` audio only, `h` maybe an overtone) |
+| `peaks <bars>` | the loudest pitches per cell - how to read high notes (never from a picture) |
+| `level <bars> <cells> <pitches>` | level of given pitches in given cells: compare octaves, compare bars of the same form |
+| `fine <bar> <pitches> [c0]` | four 45 ms windows inside each cell: late start, 30 ms blip, tail of the note before |
+| `sustain <bars> <pitches>` | level and rise per cell of one pitch: is a 16th-note run really one long note |
+| `ghost [--th dB]` | transcribed notes that are silent where they are written |
+| `low <bars>` | bass table: each low pitch per cell + kick flags + transcription (glides show as a diagonal) |
+| `kick <bars>` / `hi <bars>` / `bands <groups>` | drum rulers: kick, 7-14 kHz percussion, rise of every band averaged over bars of one form |
+| `check <render.wav> --t0 S` | bar-by-bar likeness of a render of your corrected notes and the original, whole / bass / top |
+| `cmp <bars> <pitches> --wav R --t0 S` | the same ruler on original and render side by side: what only one of them has |
+| `notes [track] <bars> [--drums]` | your corrected notes (`*` measured, `~` inferred) |
+| `view <bar> [n] [--over FIXED.mid --shift S]` | PNG of the spectrogram with notes drawn on it - evidence for the user, not a pitch reader |
+
+`scripts/fix_template.py` is the skeleton of the per-song correction script (ghosts, bass, lead/chords, voting, kicks,
+MIDI + `fixed_notes.json` + `fix_log.txt`); `import ear` gives the same measurements as functions.
+
+## Workflow
+
+Full detail with the commands and thresholds: [reference/method.md](reference/method.md). The order matters - every later
+step is wrong if the grid is wrong.
+
+1. **Set up the song folder** (`start`). Read the track list sceptically: the names are labels the transcriber changed its
+   mind about, not instruments.
+2. **Fix the grid before any note.** `offset` (start offset; the transcriber may have written it into the MIDI) → `tempo`
+   (one fixed tempo measured from the audio; throw the transcriber's tempo map away) → beat 1 (kick on 1, snare/clap on 2 and
+   4; a first note before it is a pickup, set `pickup_beats`) → `onsets --summary` (swing; residual offset). Write the results
+   to `song.json`, then `dump` a bar you can check against `drums` and `hear`.
+3. **Map the song.** `form`: sections, repeats (likeness ≥ 0.95 = the same music), bars where a track has no notes although
+   the level is the same as its neighbours.
+4. **Go through the song section by section**, in this order, measuring before changing:
+   bass (`low`, `fine`) → drums (`kick`, `hi`, `bands`; calibrate each ruler on bars where the transcription has drums) →
+   melody (`peaks`, `hear`, octave checks with `level`) → accompaniment (`ghost`, `sustain`, voting among bars of the same
+   part). Put each decision into the song's `fix.py`, not into the output files.
+5. **Render and compare.** Render the corrected notes with any synth (notewright: put them in a song spec and `render`; or a
+   MIDI player), then `check`. Timbre keeps likeness near 0.8; what matters is a bar far below its neighbours. For such a bar
+   run `cmp` and `low`/`peaks` - and first check whether the original simply has no low end there.
+6. **Report** ([reference/report.md](reference/report.md)): what was in the transcription, what was wrong, what you changed
+   and why, and a "low confidence" list. Draw before/after `view` pictures of the passages you changed most.
+
+## Rules
+
+- **Measure, then change.** A note is added only when it is measured in that bar, or when bars that sound alike have it *and*
+  it sounds in this bar. A note is removed only when it is silent where it is written. Otherwise leave the transcription as it
+  is and put the doubt in the report.
+- **Calibrate every ruler on this song** where the transcription is clearly right, before trusting it where the transcription
+  is empty. A ruler that was right in the last song (a kick band, a threshold) is a hypothesis in this one.
+- **Velocity records provenance:** 100 = as transcribed, 78 = measured or moved from a bar that sounds alike, 64 = inferred
+  from the pattern. Never blur these; the user filters on them.
+- **A missed detection is not an absence.** In dense passages `hear` finds a quarter of the notes that are really there;
+  repeated notes do not rise. Absence needs a level measurement (`ghost`, `fine`), not a missing onset.
+- **Do not fill chord tones in dense choruses.** A real chord tone and a wrong semitone next to it differ by about 6 dB there;
+  say so instead of guessing.
+- **You cannot judge timbre.** Tracks are roles (lead, chords, bass, drums), named after what they do; say that the instrument
+  names are not measured.
+- **Keep the transcription and every script.** The corrected MIDI is always regenerated from the original transcription by
+  `fix.py`; the user can see and undo each rule.
+- **One fixed render is not proof.** `check` shows where to look; it cannot say a note is right. State what was verified by
+  measurement and what only by likeness.
+
+## With notewright
+
+- `notewright.py listen <wav>` gives a first tempo / meter / key / section estimate and its own score estimate
+  (`.transcribed.json`, `.mid`). Use it as a second opinion on tempo and form, or as the transcription to correct when the user
+  has none - the method is the same.
+- To hear the corrected notes, turn `fixed_notes.json` into a notewright song spec (one track per role; cell `c` starts at
+  beat `c / 4`, or at `ear.Song.cell_beats(c)` when the song swings) and `render` it; `check` then compares that WAV with the
+  original. `render --pdf` gives the sheet music.
+- `listen <render.wav> --spec <spec> --bars A-B` zooms into drum steps and notes heard per beat - a different ruler for the
+  same bars when `ear.py` is ambiguous.
