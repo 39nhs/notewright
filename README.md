@@ -9,6 +9,19 @@ Claude가 **com.graze.music 엔진(재생 V3)** 으로 곡을 작곡·편곡·�
 1부 완성 시점 엔진으로 한 번 다시 맞춰 재생 V3를 여기서 출시했습니다(Unity·게임 전용 코드 제외). 그 밖에는 서로 병합하지 않습니다
 ([AGENTS.md](AGENTS.md)). `--unity` 출력은 Unity 모듈의 song.json 형식입니다.
 
+## 교정한 악보의 WAV·MP3 미리듣기
+
+```
+python notewright.py preview fixed_notes.json --song song.json --prefix mix/take1
+python notewright.py preview fixed_notes.json --song song.json --prefix mix/test --reference approved.wav --rounds 3
+```
+
+음표마다 소리를 합성하고 한 마스터에서 WAV와 MP3를 만든다. 두 번째 예시는 기준 WAV와 마디별 차이를 측정하고
+강약, 주파수 대역, 스테레오 폭을 한 번에 하나씩 조정한다. 결과와 채택한 설정은 JSON에 남긴다.
+NumPy, SciPy와 FFmpeg 또는 imageio-ffmpeg가 필요하다.
+[악기·구간 설정과 작업 재개](skills/fix-transcription/reference/preview.md)를 참고한다.
+기존 엔진의 악기와 스템, 악보 출력은 `render`를 쓴다.
+
 ## 할 수 있는 것
 
 1. **가상악기 자동 탐색 / 내 컴퓨터 악기 사용**

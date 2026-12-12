@@ -7,7 +7,7 @@ description: Correct an automatic transcription (a MIDI written by a transcripti
 
 A transcription model writes most of the right pitch names and gets the rest wrong in ways that repeat from song to song:
 instrument labels that change every few seconds, bass overtones written as chords, kicks written as bass notes, long notes
-chopped into 16ths, whole lines an octave off, sections with no drums, a tempo map that wobbles, a late start. You cannot hear.
+chopped into 16ths, whole lines an octave off, sections with no drums, a tempo map that wobbles, a late start.
 You measure: one pitch at a time, straight from the waveform, on the song's own grid - and you only change what a measurement
 or a repeat of the same passage supports.
 
@@ -65,6 +65,16 @@ lead (`--side peaks 9-12`).
 `scripts/fix_template.py` is the skeleton of the per-song correction script (ghosts, bass, lead/chords, voting, kicks,
 MIDI + `fixed_notes.json` + `fix_log.txt`); `import ear` gives the same measurements as functions.
 
+## Preview the corrected score
+
+For an audible correction use [direct score preview](reference/preview.md). Run
+`python "${CLAUDE_PLUGIN_ROOT}/notewright.py" preview fixed_notes.json --song song.json --prefix mix/take1`
+in the song folder. It requires NumPy, SciPy and FFmpeg or imageio-ffmpeg. Follow the installation guidance above.
+This synthesizes each note, with one master feeding WAV and MP3. For RE Aoharu's original 101-bar edit use
+`--profile aoharu`. Keep the standard profile for other songs. For an approved preview use
+`--reference approved.wav --rounds 3`. Read the trial decisions, remaining differences and uncertain bars.
+For a format change preserve the saved master via `--master`. Use the engine for a requested arrangement or stems.
+
 ## Comparing WAVs without audio playback
 
 For the recording in the song folder, run `ear.py <folder> compare <render.wav>`. It reads the measured grid
@@ -119,9 +129,9 @@ step is wrong if the grid is wrong.
    bass (`low`, `fine`) → drums (`kick`, `hi`, `bands`; calibrate each ruler on bars where the transcription has drums) →
    melody (`peaks`, `hear`, octave checks with `level`) → accompaniment (`ghost`, `sustain`, voting among bars of the same
    part). Put each decision into the song's `fix.py`, not into the output files.
-6. **Render and compare.** Render the corrected notes with any synth (notewright: `spec`, then `render --rate 44100`; or a
-   MIDI player), then `check`. Run `trace`: it must say `consistent`. Timbre keeps likeness near 0.8; what matters is a bar far below its neighbours. For such a bar
-   run `cmp` and `low`/`peaks` - and first check whether the original simply has no low end there.
+6. **Render and compare.** Run `trace` and verify it says `consistent`. For direct preview run `check` and
+   `cmp` with `--t0` set to song.json's t0. Engine `spec` renders use the pickup convention above. Inspect bars
+   far below neighbouring bars with `low` and `peaks`. Check whether the original simply lacks low end there.
 7. **Report** ([reference/report.md](reference/report.md)): what was in the transcription, what was wrong, what you changed
    and why, and a "low confidence" list. Draw before/after `view` pictures of the passages you changed most.
 
@@ -138,8 +148,9 @@ step is wrong if the grid is wrong.
   repeated notes do not rise. Absence needs a level measurement (`ghost`, `fine`), not a missing onset.
 - **Do not fill chord tones in dense choruses.** A real chord tone and a wrong semitone next to it differ by about 6 dB there;
   say so instead of guessing.
-- **You cannot judge timbre.** Tracks are roles (lead, chords, bass, drums), named after what they do; say that the instrument
-  names are not measured.
+- **Separate timbre from pitch.** Measure attack, release, band balance and stereo width against the requested
+  reference. Treat instrument identity as a hypothesis. State which observations came from measurements or direct
+  listening. If audio is unavailable, use the [measured trial loop](reference/preview.md).
 - **Keep the transcription and every script.** The corrected MIDI is always regenerated from the original transcription by
   `fix.py`; the user can see and undo each rule.
 - **One fixed render is not proof.** `check` shows where to look; it cannot say a note is right. State what was verified by
