@@ -10,4 +10,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from notewright.cli import main  # noqa: E402
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["preview"]:
+        # Isolate the optional scientific stack from the standard-library CLI.
+        import subprocess
+        helper = Path(__file__).resolve().parent / "skills" / "fix-transcription" / "scripts" / "preview.py"
+        sys.exit(subprocess.call([sys.executable, str(helper), *sys.argv[2:]]))
     sys.exit(main())

@@ -7,7 +7,7 @@ description: Compose, arrange, mix and render music with the com.graze.music eng
 
 You write a **song spec** (JSON), the plugin compiles it for the com.graze.music engine (playback V3: 1024 voices, a built-in
 synth with presets, multi-zone sampler, automation and modulators, mix buses with sends and sidechain, EQ/chorus/reverb/amp,
-limiter with a loudness target, per-note bends and vibrato, audio clips) and renders it offline. You cannot hear the result: use the render
+limiter with a loudness target, per-note bends and vibrato, audio clips) and renders it offline. Use the render
 report (levels per section and per track, clipping, dropped notes) and the user's feedback.
 
 Run every command as (on Windows use `python` instead of `python3`):
@@ -121,6 +121,19 @@ Every command prints JSON. Data (instrument downloads, catalog, renderer build) 
    built-in synths are generated; `render --credits` writes them to `CREDITS.md`, and a CC BY instrument needs its credit line
    wherever the song is published), and what to listen for. Ask for feedback in musical terms (e.g. "lead too loud in the
    chorus?"), iterate, and carry the reactions into the next song.
+
+### Corrected score previews
+
+For fixed_notes.json or a request to reproduce a previous score preview, follow the
+[direct synthesis and measured trial loop](../fix-transcription/reference/preview.md).
+`preview` renders each note with a shared master for WAV and MP3. Preserve an approved master for format changes.
+Keep using `render` for engine arrangements, stems, plugins, scores and game exports.
+
+### When the model cannot hear audio
+
+Use `render --listen --stems` and read the findings. When matching a user-approved preview, compare that WAV
+to the new render using the [WAV comparison workflow](../fix-transcription/SKILL.md). Verify downbeats and
+check the flagged stems, then re-render and report before/after measurements. Label conclusions as measurements.
 
 ## Output formats
 

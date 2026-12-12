@@ -210,7 +210,7 @@ def _phase(voice, freq, n, rate):
     return out
 
 
-def _waves(voice, rows, phase):
+def _waves(voice, rows, phase, rate):
     """Partials on a moving phase. Steady whole-number partials of one detuned copy are one waveform read from a table."""
     out = [0.0] * len(phase)
     plain = {} if not voice.get("stiffness") else None
@@ -220,14 +220,14 @@ def _waves(voice, rows, phase):
             continue
         w, sin = 2 * math.pi * ratio * copy, math.sin
         wave = (sin(w * p) for p in phase)
-        out = [o + level * x for o, x in zip(out, wave)] if not tau else [o + e * x for o, e, x in zip(out, _fade(tau, len(phase), RATE, level), wave)]
+        out = [o + level * x for o, x in zip(out, wave)] if not tau else [o + e * x for o, e, x in zip(out, _fade(tau, len(phase), rate, level), wave)]
     for copy, harmonics in (plain or {}).items():
         size = 4096
         table = [sum(a * math.sin(2 * math.pi * k * i / size) for k, a in harmonics) for i in range(size + 1)]
         step = copy * size
         for i, p in enumerate(phase):
             x = p * step
-            whole = int(x)
+            whole = math.floor(x)
             k = whole % size
             out[i] += table[k] + (table[k + 1] - table[k]) * (x - whole)
     return out
@@ -246,7 +246,7 @@ def render(voice, freq, seconds=None, seed=59, rate=RATE):
     highest = max((r for _, r in voice.get("glide") or ()), default=1)
     rows = [row for row in partials(voice) if row[1] and (row[0] * freq * highest < top or row[0] <= 1)]
     phase = _phase(voice, freq, n, rate)
-    out = [0.0] * n if phase is None else _waves(voice, rows, phase)
+    out = [0.0] * n if phase is None else _waves(voice, rows, phase, rate)
     for r, a, tau, copy in rows if phase is None else ():
         # A turning complex number: one multiplication per sample gives the sine and its decay together.
         w = 2 * math.pi * freq * r * copy / rate
@@ -345,7 +345,8 @@ SCORE = {
         "glide": [[0, 1], [.167, .775], [.333, .5925], [.5, .504], [.667, .4222], [.833, .3746], [1, .3541], [1.167, .3473], [1.333, .3337],
                   [1.5, .2792], [1.667, .2384], [1.833, .1635]],
         "attack": .0118, "shape": [[0, .22], [.167, .36], [.5, .42], [.667, .34], [.833, .28], [1, .19], [1.167, .15], [1.333, .085], [1.833, .018], [1.9, 0]],
-        "seconds": 1.9, "release": 1.5, "range": [38, 62], "every": 4},
+        # Pitch-shifting one sample would also stretch the timed glide and its envelope.
+        "seconds": 1.9, "release": 1.5, "range": [38, 62], "every": 1},
     "score-kit": {
         "description": "Compact drum kit: kick 36, rim 37, snare 38, clap 39, toms 41 45 48, closed hat 42, open hat 46, crash 49, ride 51", "kind": "drums",
         "tags": ["drums", "kit", "electronic"], "release": 3,

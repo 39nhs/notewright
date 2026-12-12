@@ -25,9 +25,12 @@ likeness, `offset`, `tempo` and pictures. Notes are always decided with `tone`.
 ## 1. Set up
 
 ```
-E start --title "<song>"        # song.json + track list + spec.npz
+E start --title "<song>"        # track list + spec.npz + the grid measured from the recording -> song.json
 E tracks
 ```
+
+`start` keeps a `song.json` that is already there (`grid --write` replaces the grid in it); `start --as-written` writes the
+MIDI's own tempo and bar lines without measuring.
 
 Check the track list for the classic shapes: labels that change every ~10 s for the same part; one "piano" track that holds
 everything for the second half of the song; a "synth lead" that plays 40 notes a bar inside a fourth (it is the chord
@@ -35,7 +38,32 @@ accompaniment); an "electric bass" whose range runs up to G4 (a riff is in there
 
 ## 2. The grid
 
-Do these in order and write each result into `song.json`.
+`start` (and `grid`, any time later) measures the four numbers and prints the evidence for each:
+
+```
+tempo   130.00 BPM  (the transcription: 1 tempo, 129.99 for most of the time); the best 16th grid stands 1.91 times above an average one
+        per 20 s block the beat sits +0 +0 +0 ms from this grid
+beat    the four 16th positions carry  100   41   71   45 % of the onset energy -> beats at 0.020 s + n * 0.462 s
+beat 1  beat        1    2    3    4    counted from the first beat in the recording
+        -> bar 1 starts at 0.482 s (margin 0.55); the transcription draws the same bar lines
+shift   -1.3463 s  (written in the MIDI; pitch content says -1.324)
+```
+
+- **Tempo:** the 16th grid that collects the most onset energy, searched 3 BPM either side of the tempo the MIDI holds for
+  most of its time (not its first tempo, which is often a pickup's). A round number wins when the recording is too short to
+  tell it from the best one. The block line is the check: all blocks near 0 = one tempo.
+- **Beat:** the 16th position that carries the most onset energy; on a tie, where the harmony changes and notes start.
+- **Beat 1:** the beat where the sound changes most from bar to bar and where the longest transcribed notes start. `margin`
+  is how far it stands above the next beat (under 0.05 it says so and keeps the earlier beat).
+- **Shift:** the `bar_offset=<seconds>` the transcriber wrote into the MIDI, else the lag at which the pitch content of MIDI
+  and recording agree, refined on the onsets.
+
+Against grids set by hand for 47 produced tracks it gave the same tempo, beat and bar lines in 46 (the 47th: two beats apart,
+and it had said beat 1 was a close call) and called the one free-tempo recording unsteady. The transcription's own bar lines
+agreed with the recording in only about half of them, so they are shown but not used. It does not look for a pickup, swing,
+a meter the MIDI does not state, or a tempo change: those are the steps below. A line with `!` means do the step by hand.
+
+By hand, in order, writing each result into `song.json`:
 
 1. **Start offset.** Some transcribers start their MIDI late and say so inside it (`start` reads a
    `bar_offset=<seconds>` marker). Otherwise `E offset`: the best lag, whole song and per 20 s. The same lag in every block =
@@ -86,8 +114,10 @@ No threshold is a level from another song:
 - **Chopped notes first.** Four or more short notes of one pitch in a row are one held note when they rise no more than any other
   cell of that pitch nearby does - judged only where those cells stay quiet. In a dense mix every cell "rises" by 7-10 dB and a real
   repeated guitar note looks exactly like a held one: such runs stay as written and are listed.
-- **Removed** (always with the reason in the log): silent where written; hardly believed and no louder than the overtone the note
-  under it gives anyway; a smear of the louder semitone beside it; a bass octave 12 dB or more under the bass.
+- **Removed** (always with the reason in the log): silent where written (it does not stand out, or it is as quiet as a pitch
+  nobody wrote and stands out less than a heard note does); hardly believed and no louder than the overtone the note
+  under it gives anyway; a smear of the louder semitone beside it; a bass octave 12 dB or more under the bass; written where the
+  same pitch was still sounding, with no new stroke and 10 dB under where that note began (a ringing note written twice).
 - **Added:** what the model believes at least as much as places that are transcribed (the limit is the lowest belief at which 80%
   of such places are), that rises or repeats, stands out, is louder than an overtone and is not a layer that only the fuller
   bars have. 78 when it is heard in the bar, 64 when it comes from bars that sound alike.
@@ -100,8 +130,11 @@ precision 0.93 → 0.96-0.97, recall 0.81-0.84 → 0.87-0.92, 88-97% of the adde
 chopped as well and one part missing from every verse: precision 0.54-0.71 → 0.79-0.90, but at most a fifth of the missing part came
 back. On seventeen real recordings the render came closer to the original in every one (median likeness up 0.001-0.021) and stayed
 behind the correction by hand in eleven of them, mostly the top line: go on with the sections below.
+On 48 further recordings run unattended from the WAV and the MIDI alone (the grid as `start` measured it, compared with voices
+that hold): closer in 32, the same within 0.002 in 12, further in 4 (median +0.006, best +0.024, worst -0.011).
 
 When `transcribed_there` is far under 0.8 the transcription does not fit the recording: check the grid before anything else.
+`draft` measures the grid itself first and prints `! the grid in song.json does not fit the recording` with what is off.
 
 ## 4. Bass
 
@@ -220,6 +253,11 @@ E cmp 25,26 G1,D3 --wav render.wav --t0 <same>
 - **Compare versions only with the same instruments, and try two sets** (one that decays, one that holds). A decaying piano scores a
   held note chopped into 16ths *higher* than the held note, because the repeats keep the level up: in one song the raw transcription beat the
   corrected notes 0.764 to 0.746 on a piano and lost 0.747 to 0.768 on a voice that holds.
+- The bass needs a voice that holds as well. The built-in `synth:score-bass` dies away (it is gone after 2.4 s), so a chopped
+  bass note that was rightly joined into one long note scores *lower* than the chopped one: four songs lost 0.012-0.018 with it
+  and 0.002-0.005 with a bass that holds. Register one with `notewright instruments synth` (the same partials, no slow decay)
+  and pass it as `--voices bass=local:<name>`.
+- A note both versions have must be on the same instrument in both: sort the first version into roles and keep each note there.
 - Typical: whole 0.80-0.90, bass 0.90+, top 0.80-0.85. Timbre sets the ceiling; do not chase the number.
 - One section far below the rest: measure its octaves first (a theme written one octave low gave 0.52 against 0.8
   elsewhere), then its bass.

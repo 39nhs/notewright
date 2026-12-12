@@ -80,27 +80,49 @@ def read_wav(path, side=False):
     return sr, (x.mean(axis=1) if x.ndim > 1 else x)
 
 
+def _stft(x, sr, nper, hop, frames=256):
+    """|STFT| frame for frame as scipy.signal.stft(boundary='zeros', padded=True) gives it, a block of frames at a time
+    (start frame, magnitudes): the whole song at once takes 1.5 GB for three minutes."""
+    from scipy.signal import stft
+    x = np.concatenate([np.zeros(nper // 2, x.dtype), x, np.zeros(nper // 2, x.dtype)])
+    x = np.concatenate([x, np.zeros((-(len(x) - nper) % hop) % nper, x.dtype)])
+    n = (len(x) - nper) // hop + 1
+    for i in range(0, n, frames):
+        j = min(n, i + frames)
+        _, _, Z = stft(x[i * hop:(j - 1) * hop + nper], fs=sr, nperseg=nper, noverlap=nper - hop, window='hann', padded=False, boundary=None)
+        yield i, np.abs(Z)
+
+
 def compute_spec(x, sr):
     """Semitone spectrogram S[pitch - PLO, frame] (long windows for low notes) and broadband percussive flux."""
-    from scipy.signal import stft
     out = None
     for nper, plo, phi in ((16384, PLO, 47), (8192, 48, 71), (4096, 72, PHI)):
-        _, _, Z = stft(x, fs=sr, nperseg=nper, noverlap=nper - HOP, window='hann', padded=True, boundary='zeros')
-        mag = np.abs(Z).astype(np.float32)
-        if out is None:
-            out = np.zeros((PHI - PLO + 1, mag.shape[1]), np.float32)
-        n = min(out.shape[1], mag.shape[1])
+        rows = []
         for p in range(plo, phi + 1):
             fc = 440.0 * 2 ** ((p - 69) / 12.0)
             lo, hi = fc * 2 ** (-0.4 / 12), fc * 2 ** (0.4 / 12)
             b0 = max(1, int(np.floor(lo / (sr / nper))))
-            b1 = max(b0 + 1, int(np.ceil(hi / (sr / nper))) + 1)
-            out[p - PLO, :n] = mag[b0:b1, :n].max(axis=0) * (nper / 8192.0) ** -1.0
-    _, _, Z = stft(x, fs=sr, nperseg=1024, noverlap=1024 - 256, window='hann')
-    m = np.abs(Z)
+            rows.append((p, b0, max(b0 + 1, int(np.ceil(hi / (sr / nper))) + 1)))
+        for i, mag in _stft(x, sr, nper, HOP):
+            mag = mag.astype(np.float32)
+            if out is None:
+                out = np.zeros((PHI - PLO + 1, len(x) // HOP + 3), np.float32)
+            n = min(out.shape[1] - i, mag.shape[1])
+            for p, b0, b1 in rows:
+                out[p - PLO, i:i + n] = mag[b0:b1, :n].max(axis=0) * (nper / 8192.0) ** -1.0
+            last = i + mag.shape[1]
+        out = out[:, :min(out.shape[1], last)]
     k = lambda f: int(round(f * 1024.0 / sr))      # noqa: E731
-    d = lambda a: np.maximum(0, np.diff(a, axis=1)).sum(axis=0)      # noqa: E731
-    return dict(S=out, flux=d(m), lowflux=d(m[:k(344.5)]), midflux=d(m[k(344.5):k(3445)]), hiflux=d(m[k(6890.6):]), sr=sr)
+    cuts = dict(flux=(0, None), lowflux=(0, k(344.5)), midflux=(k(344.5), k(3445)), hiflux=(k(6890.6), None))
+    flux = {key: [] for key in cuts}
+    prev = None
+    for i, m in _stft(x, sr, 1024, 256, 4096):
+        m = m if prev is None else np.concatenate([prev, m], axis=1)
+        d = np.maximum(0, np.diff(m, axis=1))
+        for key, (a, b) in cuts.items():
+            flux[key].append(d[a:b].sum(axis=0))
+        prev = m[:, -1:]
+    return dict(S=out, sr=sr, **{key: np.concatenate(v) for key, v in flux.items()})
 
 
 class Song:
@@ -373,7 +395,8 @@ class Song:
         e = self.env(band)
         f = self.sr / 128.0
         a, b = int(t0 * f), max(int(t0 * f) + 1, int(t1 * f))
-        return float(e[max(0, a):b].mean()) + 1e-9
+        seg = e[max(0, a):max(0, b)]          # before the start or past the end of the recording there is silence, not "no number"
+        return (float(seg.mean()) if len(seg) else 0.0) + 1e-9
 
     def rise(self, band, c):
         """dB the band rises into the cell (5..45 ms after it against 50..10 ms before it)"""
@@ -466,6 +489,10 @@ def write_midi(song, tracks, path, title='', key=(0, 0), tpq=480):
 
     def tick(c):
         return int(round((song.cell_beats(c) + pick) * tpq))
+    first = min([n['c'] for _, _, _, ns in tracks for n in ns] or [0])
+    if tick(first) < 0:
+        raise SystemExit('a note sits %d cells before bar 1%s: MIDI cannot start before time 0. Set "pickup_beats" in song.json (one bar goes in front) '
+                         'or leave out what comes more than a bar early' % (-first, ' and song.json has no "pickup_beats"' if not pick else ''))
     out = {'tpq': tpq, 'tempos': [(0, int(round(6e7 / song.bpm)))], 'timesigs': [(0, song.num, 4)], 'keysigs': [(0, key[0], key[1])],
            'tracks': [{'name': title, 'notes': [], 'other': []}]}
     for name, prog, ch, ns in tracks:
@@ -487,40 +514,350 @@ def cmd_prep(S, a):
     print('prep: %d frames, %.2f s, %d Hz -> spec.npz' % (d['S'].shape[1], d['S'].shape[1] * HOP / d['sr'], d['sr']))
 
 
+def midi_offset(m):
+    """seconds by which the transcriber says its MIDI starts late (`bar_offset=` in a text event), or None"""
+    import re
+    off = None
+    for t in m['tracks']:
+        for _, raw in t.get('other', []):
+            g = re.search(rb'bar_offset=([0-9.]+)', raw)
+            if g:
+                off = float(g.group(1))
+    return off
+
+
+def midi_tempo(m):
+    """(the tempo the transcription spends most time in, how many tempos it writes): a tempo map that wobbles around the real
+    tempo has the real tempo as its median, not as its first value"""
+    f = midi_io.tick_to_sec(m)
+    tp = sorted(set(m['tempos'])) or [(0, 500000)]
+    end = max([n['t'] + n['d'] for t in m['tracks'] for n in t['notes']] + [tp[-1][0] + 1])
+    seg = sorted((6e7 / u, f(tp[i + 1][0] if i + 1 < len(tp) else end) - f(t)) for i, (t, u) in enumerate(tp))
+    acc, half = 0.0, sum(x for _, x in seg) / 2
+    for bpm, x in seg:
+        acc += x
+        if acc >= half:
+            return bpm, len(tp)
+
+
+def _comb(fl, ff, total, bpms, x0=0.0, x1=None):
+    """16th grids by how much onset energy they collect between x0 and x1: sorted [(score, bpm, phase in s)]"""
+    n = len(fl)
+    x1 = total - 0.1 if x1 is None else x1
+    out = []
+    for bpm in bpms:
+        step = 60.0 / bpm / 4
+        for ph in np.arange(0, step, 0.004):
+            idx = (np.arange(x0 + (ph - x0) % step, x1, step) * ff).astype(int)
+            if len(idx):
+                out.append((float((fl[idx] + fl[np.minimum(idx + 1, n - 1)]).mean()), float(bpm), float(ph)))
+    return sorted(out, reverse=True)
+
+
+def _lags(S, most=5.0, x0=None, x1=None):
+    """how late the MIDI is against the audio by pitch content: sorted [(likeness, lag in s)], audio = MIDI + lag"""
+    Sp = S.spec['S']
+    fr = S.fr
+    L = np.log1p(Sp * 30.0)
+    L = np.maximum(L - L.mean(axis=0, keepdims=True), 0)
+    m = S.midi[0]
+    f = midi_io.tick_to_sec(m)
+    nfr = Sp.shape[1]
+    R = np.zeros((PHI - PLO + 1, nfr), np.float32)
+    for tr in m['tracks']:
+        for n in tr['notes']:
+            if n['ch'] == 9 or not (PLO <= n['p'] <= PHI):
+                continue
+            a = int(f(n['t']) * fr)
+            b = max(a + 1, int(f(n['t'] + n['d']) * fr))
+            if a < nfr:
+                R[n['p'] - PLO, a:min(b, nfr)] = 1.0
+                for h, w in ((12, .5), (19, .3), (24, .25)):
+                    if n['p'] + h <= PHI:
+                        R[n['p'] + h - PLO, a:min(b, nfr)] += w
+    ml = int(most * fr)
+    x0 = ml if x0 is None else x0
+    x1 = nfr - ml if x1 is None else x1
+    Rs = R[:, x0:x1]
+    if x1 - x0 < 8 or Rs.sum() < 50:
+        return []
+    nr = np.linalg.norm(Rs) + 1e-9
+    out = []
+    for lag in range(-ml, ml + 1):
+        if x0 + lag < 0 or x1 + lag > nfr:
+            continue
+        Ls = L[:, x0 + lag:x1 + lag]
+        out.append((float((Ls * Rs).sum() / (np.linalg.norm(Ls) + 1e-9) / nr), lag / fr))
+    return sorted(out, reverse=True)
+
+
+def _change(L, fr, t, w, lo, hi):
+    """how much the sound changes at time t: 1 - likeness of the w seconds before and the w seconds after (pitches lo..hi)"""
+    a, b, c = int((t - w) * fr), int(t * fr), int((t + w) * fr)
+    if a < 0 or c > L.shape[1] or b <= a or c <= b:
+        return None
+    u, v = L[lo - PLO:hi - PLO + 1, a:b].mean(axis=1), L[lo - PLO:hi - PLO + 1, b:c].mean(axis=1)
+    return 1.0 - float(u @ v / (np.linalg.norm(u) * np.linalg.norm(v) + 1e-9))
+
+
+def measure_grid(S, bpm=None, span=3.0):
+    """The grid of the recording, measured: one tempo, the beat, beat 1 of the bar, and how late the MIDI is.
+    -> dict(bpm, t0, shift, sure, notes=[what to tell the user], and the evidence it was decided on)
+    tempo   the 16th grid that collects the most onset energy, searched around the tempo the transcription spends most time in
+    beat    the strongest of the four 16th positions; when two are level, also where the harmony changes and where notes start
+    beat 1  where the sound changes most from the bar before to the bar after, from beat to beat, and where held notes start
+    shift   what the transcriber wrote into the MIDI, else measured by pitch content"""
+    d = S.spec
+    ff = float(d['sr']) / 256.0
+    fl = d['flux'].astype(np.float64)
+    fl = fl / (np.percentile(fl, 99.5) + 1e-9)
+    n = len(fl)
+    total = n / ff
+    m = S.midi[0]
+    num = S.num
+    G = dict(notes=[], sure=True)
+    prior, G['tempos'] = midi_tempo(m)
+    G['prior'] = prior
+
+    def search(c):
+        best = _comb(fl, ff, total, np.arange(c - span, c + span + 0.005, 0.01))
+        sc, b, ph = best[0]
+        r = float(round(b))                            # a round tempo the measurement cannot tell from the best one is the likelier one
+        if r != round(b, 2) and total * abs(b - r) / b < 0.15 * 60.0 / b / 4:
+            rs, _, rp = _comb(fl, ff, total, [r])[0]
+            if rs >= 0.97 * sc:
+                sc, b, ph = rs, r, rp
+        return sc, b, ph, float(np.percentile([x[0] for x in best], 50))
+    sc, b, ph, edge = search(bpm or prior)
+    off = midi_offset(m)
+    f = midi_io.tick_to_sec(m)
+    lags = _lags(S)
+    G['lag'] = lags[0][1] if lags else None
+    if off is not None:
+        shift = -off
+        if lags and abs(lags[0][1] + off) > 0.12:
+            G['notes'].append('the MIDI says it starts %.3f s late, pitch content says %.3f s: check with `offset`' % (off, -lags[0][1]))
+    else:
+        shift = 0.0
+        if lags and abs(lags[0][1]) > 0.06:            # pitch content is right to about 50 ms; the transcribed onsets on the audible ones do the rest
+            ts = np.array(sorted({round(f(x['t']), 4) for t in m['tracks'] for x in t['notes']}))
+            fine = []
+            for dl in np.arange(-0.08, 0.081, 0.004):
+                i = ((ts + lags[0][1] + dl) * ff).astype(int)
+                i = i[(i >= 0) & (i < n - 1)]
+                fine.append((float((fl[i] + fl[i + 1]).mean()) if len(i) else 0.0, dl))
+            shift = lags[0][1] + max(fine)[1]
+            G['notes'].append('the MIDI does not say how late it starts: measured %+.3f s (pitch content, then note starts on audible onsets)' % shift)
+    # The grid must hold the rhythm the transcription writes. Where it sits against the grid says nothing (a transcription half a
+    # 16th late looks the same); how close its note starts follow each other does: when most of the gaps are shorter than a 16th,
+    # the transcriber counted the beat at half speed. (Of 95 songs one had 95 % such gaps; the next had 46 % and was not at half speed.)
+    ts = sorted({round(f(x['t']), 3) for t in m['tracks'] for x in t['notes']})
+    gaps = np.diff([t for i, t in enumerate(ts) if i == 0 or t - ts[i - 1] >= 0.012])
+    for _ in range(2):
+        short = float((gaps < 0.75 * 60.0 / b / 4).mean()) if len(gaps) >= 50 else 0.0
+        if short >= 0.6 and not bpm:
+            was = b
+            sc, b, ph, edge = search(2 * b)
+            G['notes'].append('%.0f %% of the gaps between transcribed note starts are shorter than a 16th of %.2f BPM: the beat was counted at half speed, the grid runs at %.2f BPM' % (
+                100 * short, was, b))
+        elif short >= 0.3:
+            G['notes'].append('%.0f %% of the gaps between transcribed note starts are shorter than a 16th: those notes share a cell with their neighbour. '
+                              'If the song is counted twice as fast, `grid --bpm %.0f --write`' % (100 * short, 2 * b))
+            break
+    b = round(b, 2)
+    beat = 60.0 / b
+    step = beat / 4
+    G['clear'] = sc / (edge + 1e-9)                    # how far the best grid stands above an average one
+    blocks = []
+    for s0 in np.arange(0, total - 10, 20.0):
+        p = _comb(fl, ff, total, [b], s0, min(total - 0.1, s0 + 20))
+        if p:
+            blocks.append(((p[0][2] - ph + step / 2) % step) - step / 2)
+    G['blocks'] = blocks
+    if blocks and max(abs(x) for x in blocks) > 0.3 * step:
+        G['sure'] = False
+        G['notes'].append('the beat moves against a fixed tempo (by %s ms per 20 s block): rubato or a tempo change - a fixed grid fits only part of this song' %
+                          ' '.join('%+.0f' % (1000 * x) for x in blocks))
+
+    def at(t, key):
+        i = int(t * ff)
+        return float(d[key][max(0, i - 1):i + 3].max()) if 0 <= i and i + 3 < n else 0.0
+    on = [(f(x['t']) + shift, f(x['t'] + x['d']) - f(x['t']), x['ch'] == 9) for t in m['tracks'] for x in t['notes']]
+    L = np.log1p(d['S'] * 30.0)
+    fr = S.fr
+    norm = lambda v: [x / (max(v) + 1e-9) for x in v]      # noqa: E731
+    mean = lambda v: float(np.mean(v)) if len(v) else 0.0      # noqa: E731
+    # the beat among the four 16th positions
+    pos = [ph + k * step for k in range(4)]
+    flux = norm([mean([at(t, 'flux') for t in np.arange(p, total - 0.2, beat)]) for p in pos])
+    G['beat16'] = dict(flux=flux)
+    k16 = int(np.argmax(flux))
+    if sorted(flux)[-2] >= 0.97:
+        chg = norm([mean([x for x in (_change(L, fr, t, beat / 2, 36, 84) for t in np.arange(p, total - 0.2, beat)) if x is not None]) for p in pos])
+        cnt = [0.0] * 4
+        for t, _, _ in on:
+            x = (t - ph) / step
+            if abs(x - round(x)) < 0.35:
+                cnt[int(round(x)) % 4] += 1
+        cnt = norm(cnt)
+        G['beat16'].update(change=chg, notes=cnt)
+        k16 = int(np.argmax([flux[k] + chg[k] + cnt[k] for k in range(4)]))
+        G['notes'].append('two 16th positions carry the same onset energy (%s): the beat was chosen by where the harmony changes and notes start' %
+                          ' '.join('%.0f' % (100 * x) for x in flux))
+    half = mean([at(t, 'flux') for t in np.arange(ph + step / 2, total - 0.2, step)]) / (mean([at(t, 'flux') for t in np.arange(ph, total - 0.2, step)]) + 1e-9)
+    G['between'] = half
+    if half >= 0.8:
+        G['sure'] = False
+        G['notes'].append('between the 16th positions there is %.0f %% of the onset energy that is on them: the pulse may be twice as fast (`grid --bpm %.0f`), '
+                          'or the song swings (`onsets --summary`)' % (100 * half, 2 * b))
+    if sorted(flux)[0] > 0.85 or G['clear'] < 1.15:
+        G['sure'] = False
+        G['notes'].append('no clear beat: the four 16th positions carry %s %% of the onset energy and the best grid stands only %.2f times above an average one' % (
+            ' '.join('%.0f' % (100 * x) for x in flux), G['clear']))
+    c0 = (pos[k16] + 0.03) % beat - 0.03              # the first beat of the recording (a beat up to 30 ms before the file starts counts)
+    # beat 1 among the beats of a bar
+    bar, one, held = [], [], [0.0] * num
+    for k in range(num):
+        ts = np.arange(c0 + k * beat, total - beat, num * beat)
+        bar.append(mean([x for x in (_change(L, fr, t, num * beat, 28, 84) for t in ts) if x is not None]))
+        one.append(mean([x for x in (_change(L, fr, t, beat, 36, 84) for t in ts) if x is not None]))
+    for t, dur, drum in on:
+        x = (t - c0) / beat
+        if not drum and abs(x - round(x)) < 0.2:
+            held[int(round(x)) % num] += dur
+    bar, one, held = norm(bar), norm(one), norm(held)
+    score = [bar[k] + one[k] + held[k] for k in range(num)]
+    k1 = int(np.argmax(score))
+    G['beat1'] = dict(bar=bar, beat=one, held=held, score=score)
+    G['margin'] = (score[k1] - sorted(score)[-2]) / 3.0 if num > 1 else 1.0
+    if G['margin'] < 0.05:
+        G['sure'] = False
+        near = sorted(range(num), key=lambda k: -score[k])[:2]
+        k1 = 0 if 0 in near else k1                    # level: music starts on beat 1 more often than not
+        G['notes'].append('beat 1 is not certain (beats %s of the recording score nearly the same): the bar lines may be %d beat%s off' % (
+            ' and '.join(str(k + 1) for k in sorted(near)), abs(near[0] - near[1]), 's' if abs(near[0] - near[1]) > 1 else ''))
+    G.update(bpm=b, t0=round(c0 + k1 * beat, 3), shift=round(shift, 4), beat0=round(c0, 3))
+    # notes before bar 1 are a pickup: the written MIDI needs a bar in front of bar 1 to hold them
+    early = min([t for t, _, _ in on] or [G['t0']]) - G['t0']
+    G['early'], G['pickup'] = early, 0
+    if early < -0.5 * step:
+        G['pickup'] = int(min(num, math.ceil(-early / beat - 0.25)))
+        if early < -num * beat - 0.5 * step:
+            G['sure'] = False
+            G['notes'].append('the transcription starts %.2f s before bar 1, more than a bar: notes that early are before the recording begins - check the shift with `offset`' % -early)
+    if G['tempos'] == 1:                               # the transcription's own bar lines, in beats from these (a tempo map has no fixed bars)
+        G['midi_bar'] = ((shift - G['t0']) / beat + num / 2.0) % num - num / 2.0
+    return G
+
+
+def _grid_report(S, G, wrote):
+    num = S.num
+    pc = lambda v: ' '.join('%4.0f' % (100 * x) for x in v)      # noqa: E731
+    print('tempo   %.2f BPM  (the transcription: %d tempo%s, %.2f for most of the time); the best 16th grid stands %.2f times above an average one' % (
+        G['bpm'], G['tempos'], '' if G['tempos'] == 1 else 's', G['prior'], G['clear']))
+    print('        per 20 s block the beat sits %s ms from this grid' % ' '.join('%+.0f' % (1000 * x) for x in G['blocks']))
+    print('beat    the four 16th positions carry %s %% of the onset energy -> beats at %.3f s + n * %.3f s' % (pc(G['beat16']['flux']), G['beat0'], 60.0 / G['bpm']))
+    for k in ('change', 'notes'):
+        if k in G['beat16']:
+            print('        %-7s %s' % ('harmony' if k == 'change' else k, pc(G['beat16'][k])))
+    print('beat 1  beat     %s    counted from the first beat in the recording' % ' '.join('%4d' % (k + 1) for k in range(num)))
+    for k, what in (('bar', 'how much the sound changes from the bar before to the bar after'), ('beat', 'from the beat before to the beat after'),
+                    ('held', 'how long the transcribed notes that start there are held')):
+        print('        %-7s  %s    %s' % (k, pc(G['beat1'][k]), what))
+    print('        -> bar 1 starts at %.3f s (margin %.2f)%s' % (G['t0'], G['margin'], '' if 'midi_bar' not in G else
+          '; the transcription draws the same bar lines' if abs(G['midi_bar']) <= 0.3 else
+          '; the transcription draws its bar lines %.1f beats %s' % (abs(G['midi_bar']), 'later' if G['midi_bar'] > 0 else 'earlier')))
+    if G.get('pickup'):
+        print('pickup  the transcription starts %.2f s before bar 1 -> "pickup_beats": %d (the written MIDI gets a bar in front for it)' % (-G['early'], G['pickup']))
+    print('shift   %+.4f s  (%s; pitch content says %s)' % (G['shift'], 'written in the MIDI' if midi_offset(S.midi[0]) is not None else 'measured' if G['shift'] else 'none',
+                                                         '%+.3f' % G['lag'] if G['lag'] is not None else 'nothing'))
+    for x in G['notes']:
+        print('! ' + x)
+    print('-> song.json: bpm %s, t0 %s, shift %s%s' % (G['bpm'], G['t0'], G['shift'], '  (written; before: bpm %s, t0 %s, shift %s)' % wrote if wrote else
+                                                    '  (not written: --write stores it; song.json has bpm %s, t0 %s, shift %s)' % (S.cfg['bpm'], S.cfg.get('t0', 0.0), S.cfg.get('shift', 0.0))))
+
+
+def _write_grid(S, G):
+    p = os.path.join(S.folder, 'song.json')
+    before = (S.cfg['bpm'], S.cfg.get('t0', 0.0), S.cfg.get('shift', 0.0))
+    cfg = dict(S.cfg, bpm=G['bpm'], t0=G['t0'], shift=G['shift'])
+    if G.get('pickup'):
+        cfg['pickup_beats'] = G['pickup']
+    with open(p, 'w', encoding='utf-8') as f:
+        json.dump(cfg, f, ensure_ascii=False)
+    return before
+
+
+def set_pickup(S, beats):
+    """record in song.json that notes come before bar 1, so every written MIDI, `trace`, `spec` and `check` count the bar in front"""
+    S.cfg['pickup_beats'] = beats
+    with open(os.path.join(S.folder, 'song.json'), 'w', encoding='utf-8') as f:
+        json.dump(S.cfg, f, ensure_ascii=False)
+
+
 def cmd_start(a):
-    """song.json from the MIDI's own tempo and meter (to be corrected from the audio), a track summary, and the spectrogram"""
+    """song.json (tempo, beat 1 and the MIDI's start offset measured from the audio, the meter from the MIDI), a track summary, and the spectrogram"""
     folder = os.path.abspath(a.folder)
     c = [a.mid] if a.mid else sorted(glob.glob(os.path.join(folder, '*.mid')))
     if len(c) != 1:
         raise SystemExit('%d .mid files: pass --mid' % len(c))
     mid = c[0] if os.path.exists(c[0]) else os.path.join(folder, c[0])
     m = midi_io.load(mid)
-    bpm = round(6e7 / m['tempos'][0][1], 2)
-    num = m['timesigs'][0][1] if m['timesigs'] else 4
-    off = 0.0
-    import re
-    for t in m['tracks']:
-        for _, raw in t.get('other', []):
-            g = re.search(rb'bar_offset=([0-9.]+)', raw)        # some transcribers write how late their MIDI starts
-            if g:
-                off = float(g.group(1))
+    bpm = round(6e7 / m['tempos'][0][1], 2) if m['tempos'] else 120.0
+    num, den = m['timesigs'][0][1:3] if m['timesigs'] else (4, 4)
+    num = num * 4 // den if num * 4 % den == 0 and num * 4 >= den else num      # beats are quarter notes: 6/8 is 3 of them
+    off = midi_offset(m) or 0.0          # some transcribers write how late their MIDI starts
     barlen = num * 60.0 / bpm
     p = os.path.join(folder, 'song.json')
-    if not os.path.exists(p):
+    new = not os.path.exists(p)
+    if new:
         cfg = {'title': a.title or os.path.basename(folder), 'bpm': bpm, 'num': num, 't0': round(max(0.0, barlen - off), 3) if off else 0.0,
                'shift': -off, 'mid': os.path.basename(mid)}
         with open(p, 'w', encoding='utf-8') as f:
             json.dump(cfg, f, ensure_ascii=False)
-    with open(p, encoding='utf-8') as f:
-        print('song.json', json.load(f))
-    print('MIDI: %d tempo changes, first %.2f BPM, %d/4, bar_offset %.4f s (one bar = %.4f s)' % (len(set(m['tempos'])), bpm, num, off, barlen))
+    print('MIDI: %d tempo changes, first %.2f BPM, %d/%d, bar_offset %.4f s (one bar = %.4f s)' % (
+        len(set(m['tempos'])), bpm, *(m['timesigs'][0][1:3] if m['timesigs'] else (4, 4)), off, barlen))
     f = midi_io.tick_to_sec(m)
     for i, t in enumerate(m['tracks']):
         ns = t.get('notes', [])
         if ns:
             print('  [%d] %-28s %5d notes  %s..%s  %.1f..%.1f s%s' % (i, t.get('name'), len(ns), nn(min(n['p'] for n in ns)), nn(max(n['p'] for n in ns)),
                                                                    f(min(n['t'] for n in ns)), f(max(n['t'] for n in ns)), '  (drums)' if ns[0]['ch'] == 9 else ''))
-    cmd_prep(Song(folder, a.mid), a)
+    S = Song(folder, a.mid)
+    cmd_prep(S, a)
+    if new and not a.as_written:
+        print('grid measured from the recording (`grid` shows this again, `tempo`, `offset` and `onsets` the detail):')
+        G = measure_grid(S)
+        _grid_report(S, G, _write_grid(S, G))
+    else:
+        with open(p, encoding='utf-8') as f:
+            print('song.json %s: %s' % ('as the MIDI states it' if new else 'kept as it was (`grid --write` measures it again)', json.load(f)))
+
+
+def cmd_grid(S, a):
+    """the grid measured from the recording: one tempo, the beat, beat 1 of the bar and how late the MIDI starts, each with what it
+    was decided on. --write stores bpm, t0 and shift in song.json. Lines with ! say what the measurement could not decide: check
+    those with `tempo`, `onsets --summary` and `form` before any note"""
+    G = measure_grid(S, a.bpm, a.span)
+    _grid_report(S, G, _write_grid(S, G) if a.write else None)
+
+
+def check_grid(S):
+    """song.json's grid against the recording -> [what is off]. On a grid that is off every measurement looks at the wrong moment."""
+    G = measure_grid(S, S.bpm, 1.5)
+    step = 60.0 / G['bpm'] / 4
+    out = []
+    if abs(G['bpm'] - S.bpm) > 0.04:
+        out.append('song.json says %.2f BPM, the recording fits %.2f: by the end the grid is %.0f ms off' % (S.bpm, G['bpm'], 1000 * abs(S.beat - 60.0 / G['bpm']) * S.total / S.beat))
+    e = ((S.t0 - G['beat0'] + 2 * step) % (4 * step)) - 2 * step
+    if abs(e) > 0.25 * step:
+        out.append('t0 %.3f s is %.0f ms %s a beat of the recording (a 16th is %.0f ms): beats at %.3f s + n * %.3f s' % (
+            S.t0, 1000 * abs(e), 'after' if e > 0 else 'before', 1000 * step, G['beat0'], 4 * step))
+    elif G['margin'] >= 0.15 and round((S.t0 - G['t0']) / (4 * step)) % S.num:
+        out.append('beat 1: the recording suggests bar lines %d beat(s) from song.json\'s (bar 1 at %.3f s, margin %.2f)' % (round((G['t0'] - S.t0) / (4 * step)) % S.num, G['t0'], G['margin']))
+    if abs(S.shift - G['shift']) > 2 * step:
+        out.append('shift %+.3f s, measured %+.3f s: the transcribed notes may land in the wrong cells' % (S.shift, G['shift']))
+    return out + [x for x in G['notes'] if x.startswith(('the beat moves', 'no clear beat'))]
 
 
 def cmd_tempo(S, a):
@@ -531,13 +868,7 @@ def cmd_tempo(S, a):
     fl = fl / (np.percentile(fl, 99.5) + 1e-9)
     n = len(fl)
     T = n / ff
-    best = []
-    for bpm in np.arange((a.bpm or S.bpm) - a.span, (a.bpm or S.bpm) + a.span + 0.005, 0.01):
-        step = 60.0 / bpm / 4
-        for ph in np.arange(0, step, 0.004):
-            idx = (np.arange(ph, T - 0.1, step) * ff).astype(int)
-            best.append(((fl[idx] + fl[np.minimum(idx + 1, n - 1)]).mean(), bpm, ph))
-    best.sort(reverse=True)
+    best = _comb(fl, ff, T, np.arange((a.bpm or S.bpm) - a.span, (a.bpm or S.bpm) + a.span + 0.005, 0.01))
     print('tempo candidates (score, bpm, phase of the 16th grid in s):')
     seen = []
     for sc, bpm, ph in best:
@@ -570,43 +901,16 @@ def cmd_tempo(S, a):
 
 def cmd_offset(S, a):
     """how late the MIDI is against the audio, by pitch content: audio = MIDI + lag. Whole song and per 20 s."""
-    Sp = S.spec['S']
     fr = S.fr
-    L = np.log1p(Sp * 30.0)
-    L = np.maximum(L - L.mean(axis=0, keepdims=True), 0)
-    m = S.midi[0]
-    f = midi_io.tick_to_sec(m)
-    nfr = Sp.shape[1]
-    R = np.zeros((PHI - PLO + 1, nfr), np.float32)
-    for tr in m['tracks']:
-        for n in tr['notes']:
-            if n['ch'] == 9 or not (PLO <= n['p'] <= PHI):
-                continue
-            x0 = int(f(n['t']) * fr)
-            x1 = max(x0 + 1, int(f(n['t'] + n['d']) * fr))
-            if x0 < nfr:
-                R[n['p'] - PLO, x0:min(x1, nfr)] = 1.0
-                for h, w in ((12, .5), (19, .3), (24, .25)):
-                    if n['p'] + h <= PHI:
-                        R[n['p'] + h - PLO, x0:min(x1, nfr)] += w
+    nfr = S.spec['S'].shape[1]
     ml = int(a.max * fr)
-
-    def best(x0, x1):
-        out = []
-        Rs = R[:, x0:x1]
-        nr = np.linalg.norm(Rs) + 1e-9
-        for lag in range(-ml, ml + 1):
-            if x0 + lag < 0 or x1 + lag > nfr:
-                continue
-            Ls = L[:, x0 + lag:x1 + lag]
-            out.append((float((Ls * Rs).sum() / (np.linalg.norm(Ls) + 1e-9) / nr), lag))
-        return sorted(out, reverse=True)
-    print('whole: ', ['%+.3fs(%.3f)' % (l / fr, c) for c, l in best(ml, nfr - ml)[:5]])
+    print('whole: ', ['%+.3fs(%.3f)' % (lag, c) for c, lag in _lags(S, a.max)[:5]])
     seg = int(20 * fr)
     for s0 in range(ml, nfr - ml - seg // 2, seg):
         e = min(s0 + seg, nfr - ml)
-        if R[:, s0:e].sum() >= 50:
-            print('  %5.1f-%5.1f s: ' % (s0 / fr, e / fr), ['%+.3fs(%.3f)' % (l / fr, c) for c, l in best(s0, e)[:3]])
+        best = _lags(S, a.max, s0, e)
+        if best:
+            print('  %5.1f-%5.1f s: ' % (s0 / fr, e / fr), ['%+.3fs(%.3f)' % (lag, c) for c, lag in best[:3]])
     print('-> song.json "shift" = the lag (the same in every block: the MIDI is only late; different per block: it drifts)')
 
 
@@ -834,7 +1138,13 @@ def cmd_draft(S, a):
     looks like in this recording; it adds what it is sure of, removes what is silent or only an overtone, and lists what it
     doubts. Writes draft_notes.json, draft.mid and draft_log.txt (never fixed_notes.json): the start of fix.py, not the end."""
     import draft
+    off = check_grid(S)
     D = draft.Draft(S, a.alike)
+    D.log[:0] = ['grid: ' + x for x in off]
+    if (D.early or D.early_drums) and not S.cfg.get('pickup_beats'):
+        beats = int(min(S.num, math.ceil(-min(n['c'] for n in D.early + D.early_drums) / 4.0)))
+        set_pickup(S, beats)
+        D.log.append('pickup: song.json now has "pickup_beats": %d, so draft.mid starts with a bar for the notes before bar 1' % beats)
     strict = {'careful': 1.3, 'normal': 1.0, 'bold': 0.7}[a.mode]
     notes = D.notes(strict) + D.early
     twice = [k for k, v in collections.Counter((n['c'], n['p']) for n in notes).items() if v > 1]
@@ -866,6 +1176,8 @@ def cmd_draft(S, a):
         sum(x.startswith('gone') for x in D.log), len(twice), sum(x.startswith('joined') for x in D.log), len(D.doubt)))
     for nm, _, _, ns in parts:
         print('  %-16s %d' % (nm, len(ns)))
+    if off:
+        print('! the grid in song.json does not fit the recording: everything below was measured on it. Run `grid` (and `grid --write`), then `draft` again')
     for x in [x for x in D.log if not x.startswith(('missed', 'gone', 'double', 'joined'))] + [x for x in D.doubt if ': ' in x and ' a layer ' not in x and 'in a row' not in x] + [
             t % k for t, w in (('%d bars where a layer may be missing: see draft_log.txt', ' a layer '), ('%d runs of short notes that may be held notes: see draft_log.txt', 'in a row'))
             for k in [sum(w in x for x in D.doubt)] if k]:
@@ -929,25 +1241,86 @@ def cmd_trace(S, a):
     print('consistent' if not bad else '%d entries do not add up' % bad)
 
 
-SPEC_VOICES = {'lead': 'synth:score-lead', 'keys': 'synth:score-piano', 'bass': 'synth:score-bass', 'drums': 'synth:score-kit'}
+# role -> score voice, layer, track gain, note velocity (fixed_notes velocity records provenance)
+PARTS = {'lead': ('lead', 'Melody', .4, .8), 'keys': ('piano', 'Harmony', .3, .65),
+         'bass': ('bass', 'Bass', .5, .8), 'drums': ('kit', 'Drums', .5, .85),
+         'bells': ('bells', 'Melody', .375, .8), 'guitar': ('guitar', 'Harmony', .2, .7),
+         'pad': ('pad', 'Harmony', .2, .65), 'blip': ('blip', 'Melody', .4, .8),
+         'drop': ('drop', 'Bass', .2, .8)}
+SPEC_VOICES = {role: 'synth:score-' + part[0] for role, part in PARTS.items()}
+
+
+def score_role(name):
+    import re
+    text = name.lower()
+    words = set(re.findall('[a-z]+', text))
+    if is_drums(name) or words & {'drum', 'drums', 'kit'}:
+        return 'drums'
+    for role, aliases in [('drop', {'drop'}), ('blip', {'blip', 'blips'}), ('bells', {'bell', 'bells', 'glockenspiel'}),
+                          ('bass', {'bass'}), ('guitar', {'guitar', 'guitars'}), ('pad', {'pad', 'pads'}),
+                          ('lead', {'lead', 'melody'})]:
+        if words & aliases:
+            return role
+    return 'bass' if 'bass' in text else 'lead' if text.startswith(('lead', 'melod')) else 'keys'
+
+
 KIT = {36: (35,), 37: (56, 75, 76, 77), 38: (40,), 41: (43, 64, 66), 45: (47, 61, 63), 48: (50, 60, 62, 65), 42: (44, 54, 69, 70, 82), 49: (52, 55, 57), 51: (53, 59),
        39: (), 46: ()}         # the pieces of synth:score-kit and the General MIDI drums each one stands in for; anything else is a rim click
 KIT = {k: piece for piece, more in KIT.items() for k in (piece, *more)}
 
 
+def score_parts(S, tracks):
+    """Route by note onset. song.json score_roles maps exact track names to role:bar lists."""
+    rules = S.cfg.get('score_roles', {})
+    if not isinstance(rules, dict):
+        raise SystemExit('score_roles must be a track -> role -> bars object')
+    for name, mapping in rules.items():
+        if sum(nm == name for nm, _ in tracks) != 1 or not isinstance(mapping, dict):
+            raise SystemExit('score_roles needs a unique track name and role map: ' + name)
+    for name, notes in tracks:
+        routing = {}
+        default = score_role(name)
+        for role, bars in rules.get(name, {}).items():
+            if role not in PARTS:
+                raise SystemExit('unknown score role: ' + role)
+            if bars == '*':
+                default = role
+                continue
+            try:
+                selected = bars_of(bars)
+            except ValueError:
+                selected = []
+            if not selected or min(selected) < 1 or routing.keys() & set(selected):
+                raise SystemExit('invalid or overlapping score_roles bars for ' + name)
+            routing.update(dict.fromkeys(selected, role))
+        groups = collections.defaultdict(list)
+        for note in notes:
+            groups[routing.get(S.bar_of(note['c']), default)].append(note)
+        for role, group in groups.items():
+            yield name if role == default else name + ' ' + role, role, group
+
+
 def cmd_spec(S, a):
     """the corrected notes as a notewright song spec (render it, then `check`): one track per role with the built-in score
     voices, or your own with --voices lead=<instrument>,keys=...,bass=...,drums=..."""
-    voices = dict(SPEC_VOICES, **dict(x.split('=', 1) for x in (a.voices or '').split(',') if x))
+    voices = SPEC_VOICES.copy()
+    for item in a.voices.split(',') if a.voices else ():
+        role, _, instrument = item.strip().partition('=')
+        if role.strip() not in voices or not instrument.strip():
+            raise SystemExit('--voices expects role=instrument, roles: ' + ', '.join(voices))
+        voices[role.strip()] = instrument.strip()
     pick = S.num if S.cfg.get('pickup_beats') else 0
     spec = {'title': a.title or S.cfg.get('title', 'song'), 'bpm': S.bpm, 'meter': S.num, 'instruments': {}, 'tracks': {}, 'notes': {}}
     swapped = collections.Counter()
-    gain = {'lead': 0.4, 'keys': 0.3, 'bass': 0.5, 'drums': 0.5}
-    for nm, ns in load_notes(os.path.join(S.folder, a.file)):
-        role = 'drums' if is_drums(nm) else 'bass' if 'bass' in nm.lower() else 'lead' if nm.lower().startswith(('lead', 'melod')) else 'keys'
-        name = ''.join(ch for ch in nm if ch.isalnum() or ch in ' -_').strip() or role
+    for nm, role, ns in score_parts(S, load_notes(os.path.join(S.folder, a.file))):
+        _, layer, gain, velocity = PARTS[role]
+        base = name = ''.join(ch for ch in nm if ch.isalnum() or ch in ' -_').strip() or role
+        index = 1
+        while name in spec['tracks']:
+            index += 1
+            name = '%s %d' % (base, index)
         spec['instruments'][role] = voices[role]
-        spec['tracks'][name] = {'instrument': role, 'layer': {'lead': 'Melody', 'keys': 'Harmony', 'bass': 'Bass', 'drums': 'Drums'}[role], 'gain': gain[role]}
+        spec['tracks'][name] = {'instrument': role, 'layer': layer, 'gain': gain}
         ev = []
         for n in ns:
             b = S.cell_beats(n['c']) + pick
@@ -956,7 +1329,7 @@ def cmd_spec(S, a):
                 key = KIT.get(n['p'], 37) if kit else n['p']
                 swapped[n['p'], key] += key != n['p']
                 ev.append('%g %g %d @%g' % (round(b, 4), round(S.cell_beats(n['c'] + n['d']) + pick - b, 4) if role != 'drums' else 0.25, key,
-                                            {'lead': 0.8, 'keys': 0.65, 'bass': 0.8, 'drums': 0.55 if n['p'] in (42, 44, 46, 49, 51, 57) else 0.85}[role]))
+                                            .55 if role == 'drums' and n['p'] in (42, 44, 46, 49, 51, 57) else velocity))
         spec['notes'][name] = ' | '.join(ev)
     path = os.path.join(S.folder, a.out)
     with open(path, 'w', encoding='utf-8') as f:
@@ -966,10 +1339,24 @@ def cmd_spec(S, a):
     print('%s: %d tracks; after rendering: check <wav> --t0 %.4f' % (path, len(spec['tracks']), pick * S.beat))
 
 
+def cmd_compare(S, a):
+    """JSON differences against original.wav on the measured song grid, including the pickup bar of a spec render."""
+    from compare_wav import compare
+    if S.side:
+        raise SystemExit('compare measures stereo width directly. Use --side with check or cmp.')
+    try:
+        result = compare(os.path.join(S.folder, 'original.wav'), a.wav, S.bpm, S.num, S.t0, a.t0, a.limit)
+    except (OSError, ValueError) as exc:
+        raise SystemExit(str(exc))
+    print(json.dumps(result, indent=2, allow_nan=False))
+
+
 def _render(S, wav, t0):
-    sr, y = read_wav(wav)
+    sr, y = read_wav(wav, S.side)
     if sr != S.sr:
-        raise SystemExit('the render is %d Hz, the original %d Hz' % (sr, S.sr))
+        from scipy.signal import resample_poly
+        divisor = math.gcd(sr, S.sr)
+        y = resample_poly(y, S.sr // divisor, sr // divisor)
     return y
 
 
@@ -978,7 +1365,9 @@ def cmd_check(S, a):
     0.8). Look for bars far below their neighbours, in the whole range, the bass and the top."""
     y = _render(S, a.wav, a.t0)
     ren = compute_spec(y, S.sr)
-    n = a.bars or min(S.nbars, int((len(y) / S.sr - a.t0) / S.barlen) + 1) - 1
+    n = a.bars or math.floor(min(len(S.x) / S.sr - S.t0, len(y) / S.sr - a.t0) / S.barlen + 1e-8)
+    if n < 1:
+        raise SystemExit('no complete aligned bars, check --t0')
     for name, lo, hi in (('whole C2-C7', 36, 96), ('bass E1-B2', 28, 47), ('top C5-C7', 72, 96)):
         vals = []
         for b in range(1, n + 1):
@@ -988,6 +1377,9 @@ def cmd_check(S, a):
         for i in range(0, n, 8):
             print('  m%-3d ' % (i + 1) + ' '.join('%.2f' % v for v in vals[i:i + 8]))
         ok = [v for v in vals if v >= 0]
+        if not ok:
+            print('  no comparable bars')
+            continue
         print('  median %.2f, lowest bars %s' % (float(np.median(ok)), ', '.join('m%d(%.2f)' % (i + 1, v) for i, v in sorted(enumerate(vals), key=lambda t: t[1])[:5])))
 
 
@@ -997,6 +1389,8 @@ def cmd_cmp(S, a):
     bars = bars_of(a.bars)
     ps = [pitch(x) for x in a.pitches.split(',')]
     y = _render(S, a.wav, a.t0).astype(np.float64)
+    if not np.any(y) or not np.any(S.x):
+        raise SystemExit('cannot match levels with a silent channel')
     g = math.sqrt(float(np.mean(S.x.astype(np.float64) ** 2)) / float(np.mean(y ** 2)))
     y = (y * g).astype(np.float32)
     for tag, x, dt in (('original', None, 0.0), ('render (%+.1f dB)' % (20 * math.log10(g)), y, a.t0 - S.t0)):
@@ -1099,7 +1493,8 @@ def main():
         p.set_defaults(fn=fn)
     P = lambda *f, **k: (f, k)      # noqa: E731
     bars = P('bars', help='9-12 / 1,3,5 / 1-8,33-48')
-    add('start', cmd_start, P('--title'))
+    add('start', cmd_start, P('--title'), P('--as-written', action='store_true', help='keep the tempo and start the MIDI states instead of measuring them'))
+    add('grid', cmd_grid, P('--bpm', type=float, help='search around this tempo instead of the transcription\'s'), P('--span', type=float, default=3.0), P('--write', action='store_true', help='store bpm, t0 and shift in song.json'))
     add('prep', cmd_prep)
     add('tracks', cmd_tracks)
     add('tempo', cmd_tempo, P('--bpm', type=float), P('--span', type=float, default=3.0))
@@ -1126,9 +1521,11 @@ def main():
     add('draft', cmd_draft, P('--mode', choices=['careful', 'normal', 'bold'], default='normal'), P('--tracks', choices=['roles', 'keep'], default='roles', help='sort the notes by role, or keep the tracks of the transcription'),
         P('--alike', type=float, help='likeness from which two bars count as the same music (default: from the song)'))
     add('trace', cmd_trace, P('--file', default='fixed_notes.json'), P('--midi', help='the corrected MIDI to compare with the notes'))
-    add('spec', cmd_spec, P('--file', default='fixed_notes.json'), P('--out', default='spec.json'), P('--voices', help='lead=...,keys=...,bass=...,drums=...'), P('--title'))
-    add('check', cmd_check, P('wav'), P('--t0', type=float, default=0.0, help='seconds of bar 1 beat 1 in the render'), P('--bars', type=int))
-    add('cmp', cmd_cmp, bars, P('pitches'), P('--wav', required=True), P('--t0', type=float, default=0.0))
+    add('spec', cmd_spec, P('--file', default='fixed_notes.json'), P('--out', default='spec.json'), P('--voices', help='role=instrument, roles: ' + ', '.join(PARTS)), P('--title'))
+    downbeat = P('--t0', type=float, help='first full downbeat in the render, seconds (default: spec pickup or 0)')
+    add('compare', cmd_compare, P('wav'), downbeat, P('--limit', type=int, default=8))
+    add('check', cmd_check, P('wav'), downbeat, P('--bars', type=int))
+    add('cmp', cmd_cmp, bars, P('pitches'), P('--wav', required=True), downbeat)
     add('notes', cmd_notes, P('track', nargs='?', default=''), bars, P('--drums', action='store_true'), P('--file', default='fixed_notes.json'))
     add('view', cmd_view, P('bar', type=int), P('n', type=int, nargs='?', default=4), P('--lo', type=pitch, default=28), P('--hi', type=pitch, default=100),
         P('--tag', default='raw'), P('--over', help='draw this MIDI instead of the transcription'), P('--shift', type=float),
@@ -1136,7 +1533,10 @@ def main():
     a = ap.parse_args()
     if a.cmd == 'start':
         return cmd_start(a)
-    a.fn(Song(a.folder, a.mid, a.side), a)
+    song = Song(a.folder, a.mid, a.side)
+    if a.cmd in ('compare', 'check', 'cmp') and a.t0 is None:
+        a.t0 = song.barlen if song.cfg.get('pickup_beats') else 0.0
+    a.fn(song, a)
 
 
 if __name__ == '__main__':
