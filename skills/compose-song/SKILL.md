@@ -151,8 +151,9 @@ check the flagged stems, then re-render and report before/after measurements. La
 **Game MML (Mabinogi, Mabinogi Mobile, Lost Ark).** Each track becomes one score for one player (Mabinogi scroll) or one Lost Ark
 track: three single-note voices (melody, chord 1, chord 2); chords are spread over them, a fourth simultaneous note needs a second
 score. Limits: Mabinogi melody 1200 / chord 1 800 / chord 2 500 characters, Mabinogi Mobile 2400 per part, Lost Ark 5000
-characters (all three) and 1000 notes per track, at most 10 tracks and 10 minutes. A score over the limit is split at bar lines into
-parts (the result lists `chars`, `notes`, `fits` and `bars`). Drums become the games' drum n codes (kick, snare, hats, toms,
+characters (all three) and 1000 notes per track, at most 10 tracks and 10 minutes. A Lost Ark track over the
+limit is split at bar lines into consecutive parts; a Mabinogi track over it becomes several scores that **all start at bar 1**
+(see below). The result lists `chars`, `notes`, `fits` and `bars`. Drums become the games' drum n codes (kick, snare, hats, toms,
 cymbals). For a song meant for MML, keep chords to three notes per track, prefer longer notes and fewer tracks, and avoid
 needless velocity changes (`--mml-dynamics coarse` is the default; `none` saves the most characters). Tell the user which game
 instrument each score suggests (`instrument`) and that every player starts together.
@@ -160,12 +161,23 @@ instrument each score suggests (`instrument`) and that every player starts toget
 Each game has its own profile. **Lost Ark keeps only binary lengths** (1, 2, 4, 8, 16, 32, 64, dotted): notes and rests of 3, 6, 12,
 24 or 48 vanish when the score is entered, so its export puts every note's start and end on the 64th grid (triplets become the
 nearest 64ths, at most 1/32 beat off), writes sharps as `+`, and writes the tempo once, in the first track's melody (the game plays
-one BPM for the whole score; changes go there too). Mabinogi keeps triplet lengths and is unchanged. Every score is read back with
+one BPM for the whole score; changes go there too). Mabinogi keeps triplet lengths. Every score is read back with
 the game's profile before it is written (`notes` = notes played, `nodes` = notes counting tied pieces and t/v commands, which is
 what the 1000-note check uses), and `quantized` / the warnings say how many notes the grid moved and by how much. The song's WAV
 plays the original timing: `mml <spec> --compare` writes `<spec>.<game>.game.json` next to the spec, a spec that plays the MML as
 the game reads it; render it to hear the difference. For triplet-heavy songs meant for Lost Ark, say that the triplets are
 approximated, and that only entering the score in the game and copying it back proves it.
+
+**Mabinogi scores start together.** An ensemble starts every scroll at once, so a track longer than one scroll is never cut into
+"part 2": each line is filled up to its limit and the rest goes on, after rests, on a free line or another scroll (one more
+player). Options for `mml` (with `render`: `--mml-limits`, `--mml-drums`, `--mml-voices`):
+- `--limits song-off`: 1600 / 1200 / 900 characters, the limits when the song part is left out of the score; `--limits A,B,C` for
+  another composition rank. The default `rank1` is 1200 / 800 / 500. Ask for the user's composition rank when it matters.
+- `--drums names`: drums as note names (`o2f` kick … `o4c` crash, the same keys as the n codes) in far fewer characters, often one
+  scroll instead of two or three. Not checked in the game: say so, and have the user try one scroll first.
+- `--voices fit` (default) merges a track's chord voices when its characters need fewer scrolls than its voices do: long notes end
+  where a new note takes their voice, and at most 1% of the notes (the lowest of their chords) are left out. `merged` and the
+  warnings give the counts; tell the user. `--voices all` keeps every note.
 
 **Instrument ranges (Lost Ark).** Each game instrument has its own range; the game greys out notes outside it and does not play
 them, and the WAV cannot show this (the samples go lower and higher). Known ranges (MIDI, C4 = 60; "seen" = greyed out in the game,
