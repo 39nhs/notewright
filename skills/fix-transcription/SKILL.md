@@ -22,7 +22,7 @@ python3 "<skill>/scripts/ear.py" <song folder> [--mid FILE] [--side] <command> .
 ```
 
 `<skill>` is this skill's folder (in the notewright plugin: `${CLAUDE_PLUGIN_ROOT}/skills/fix-transcription`); on Windows use
-`python` instead of `python3`. Unlike the notewright CLI these helper scripts print plain text tables, not JSON, and are not
+`python` instead of `python3`. `ear.py` prints text tables except for `compare`, which emits JSON. The helper scripts are not
 standard-library only: they need Python 3.9+, `numpy` and `scipy` (`view` also `matplotlib`). If those are missing: on the
 user's own computer, tell the user the command (`python3 -m pip install numpy scipy`) and ask before installing; in a
 disposable sandbox (claude.ai chat, Cowork, a cloud session), install them yourself. Input audio is WAV: convert mp3/ogg with
@@ -53,6 +53,7 @@ pitch and compare only within one song.
 | `diff <bar> <bars>` | what one bar has that bars with the same backing lack: takes a melody out of a thick mix |
 | `trace [--file F] [--midi M]` | every corrected note checked one to one against the transcription, and the MIDI against the notes |
 | `spec [--file F] [--voices lead=...,keys=...]` | the corrected notes as a notewright song spec, ready to `render` |
+| `compare <render.wav> [--t0 S] [--limit N]` | JSON differences in level, bands, stereo width and dynamics on the measured grid |
 | `check <render.wav> --t0 S` | bar-by-bar likeness of a render of your corrected notes and the original, whole / bass / top |
 | `cmp <bars> <pitches> --wav R --t0 S` | the same ruler on original and render side by side: what only one of them has |
 | `notes [track] <bars> [--drums]` | your corrected notes (`*` measured, `~` inferred) |
@@ -63,6 +64,38 @@ lead (`--side peaks 9-12`).
 
 `scripts/fix_template.py` is the skeleton of the per-song correction script (ghosts, bass, lead/chords, voting, kicks,
 MIDI + `fixed_notes.json` + `fix_log.txt`); `import ear` gives the same measurements as functions.
+
+## Comparing WAVs without audio playback
+
+For the recording in the song folder, run `ear.py <folder> compare <render.wav>`. It reads the measured grid
+from `song.json`. Like `cmp` and `check`, it expects a full extra bar in a spec render when `pickup_beats` is set.
+For renders from other tools pass `--t0 S` explicitly (including `--t0 0` when there is no pickup).
+
+For a request to match a previous preview, use **that preview** as the reference for tone and mix. Use the
+original recording for transcription. Confirm the file names in the report. If you can only process text,
+run this locally and read the JSON. Never claim to have heard the result.
+
+```
+python "<skill>/scripts/compare_wav.py" approved.wav new.wav --bpm 120 --beats 4 --reference-start 0.25 --render-start 0 --limit 8
+```
+
+Requires numpy and scipy. Set both starts to the corresponding first full downbeat in seconds. Use the BPM's
+beat unit for `--beats`. Different sample rates are fine. Split variable-tempo music into constant-tempo sections.
+Check `remaining_seconds` (reference, render) and one-sided silence first. Complete common bars only, 1-based.
+Bars below -80 dBFS RMS count as silent. An empty `inspect` means no active pair could be compared.
+
+- Positive differences mean more in the render. `median_gain_db` measures overall level. `relative_db` removes it.
+- `bands_db` compares each Hz band's share of total power (floor -50 dB). Check bass/kick for 30–150,
+  note body for 150–500, lead/guitar for 500–2000, attacks for 2000–6000 and hats/noise higher up.
+  These are clues. Several instruments can contribute to one band.
+- `side_pp` is the change in side energy share in percentage points. Check panning and room sends.
+  `envelope_distance` is 1 minus cosine similarity of 16 RMS slices per bar. Near zero means similar dynamics.
+- `inspect` prioritizes outliers. Check alignment and the affected stem or notes before editing. Keep the
+  reference fixed, change one factor, re-render and compare the same bars (raise `--limit` to include all).
+  Report the measured change and any uncertainty. This cannot prove instrument identity or note accuracy.
+
+For transcription use `ear.py` commands `check` and `cmp` against the recording. Both resample the render if needed
+and honor `--side` on both files. Check the same pitches on adjacent bars before deciding to change notes.
 
 ## Workflow
 
@@ -75,7 +108,7 @@ step is wrong if the grid is wrong.
    map is thrown away), where the beat is, which beat is beat 1, and how late the MIDI is. Read its report. Every line that
    starts with `!` is a doubt it could not settle - beat 1 not certain, a beat that moves (rubato), no clear beat, notes
    closer together than a 16th - and is yours to settle with `tempo`, `offset`, `drums` and `onsets --summary` before going
-   on. What it never sets: a pickup (`pickup_beats`), swing (`swing`), a meter the MIDI does not state (`num`). Then `dump` a
+   on. Verify any detected pickup (`pickup_beats`), swing (`swing`) and the meter (`num`) separately. Then `dump` a
    bar you can check against `drums` and `hear`. `draft` measures the grid again and says so when `song.json` does not fit.
 3. **Map the song.** `form`: sections, repeats (likeness ≥ 0.95 = the same music), bars where a track has no notes although
    the level is the same as its neighbours.
@@ -117,7 +150,12 @@ step is wrong if the grid is wrong.
 - `notewright.py listen <wav>` gives a first tempo / meter / key / section estimate and its own score estimate
   (`.transcribed.json`, `.mid`). Use it as a second opinion on tempo and form, or as the transcription to correct when the user
   has none - the method is the same.
-- To hear the corrected notes: `spec` writes them as a notewright song spec (one track per role, the built-in `synth:score-*`
-  voices unless you name others) and prints the `--t0` for `check`; `render` it at the recording's sample rate (`--rate 44100`). `render --pdf` gives the sheet music.
+- `spec` preserves separate tracks. Inspect the generated instrument map before rendering. The roles are
+  `bells, lead, guitar, keys, bass, drums, pad, blip, drop` and default to the corresponding score voices
+  (keys uses piano, drums uses kit). Unrecognized names default to keys. `--voices guitar=...` overrides a role.
+  To route an exact track name by onset bar, add this optional field to `song.json`:
+  `"score_roles": {"Synth lead":{"lead":"*", "blip":"8,16", "pad":"9-12"}}`.
+  The star covers unlisted bars and pickups. Other ranges must be disjoint. Only use a drop for an unbent
+  trigger note. Check the printed `--t0` and render. `render --pdf` gives sheet music.
 - `listen <render.wav> --spec <spec> --bars A-B` zooms into drum steps and notes heard per beat - a different ruler for the
   same bars when `ear.py` is ambiguous.

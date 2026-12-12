@@ -122,6 +122,12 @@ Every command prints JSON. Data (instrument downloads, catalog, renderer build) 
    wherever the song is published), and what to listen for. Ask for feedback in musical terms (e.g. "lead too loud in the
    chorus?"), iterate, and carry the reactions into the next song.
 
+### When the model cannot hear audio
+
+Use `render --listen --stems` and read the findings. When matching a user-approved preview, compare that WAV
+to the new render using the [WAV comparison workflow](../fix-transcription/SKILL.md). Verify downbeats and
+check the flagged stems, then re-render and report before/after measurements. Label conclusions as measurements.
+
 ## Output formats
 
 | Want | Flag | Result |

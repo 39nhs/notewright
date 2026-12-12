@@ -1241,25 +1241,86 @@ def cmd_trace(S, a):
     print('consistent' if not bad else '%d entries do not add up' % bad)
 
 
-SPEC_VOICES = {'lead': 'synth:score-lead', 'keys': 'synth:score-piano', 'bass': 'synth:score-bass', 'drums': 'synth:score-kit'}
+# role -> score voice, layer, track gain, note velocity (fixed_notes velocity records provenance)
+PARTS = {'lead': ('lead', 'Melody', .4, .8), 'keys': ('piano', 'Harmony', .3, .65),
+         'bass': ('bass', 'Bass', .5, .8), 'drums': ('kit', 'Drums', .5, .85),
+         'bells': ('bells', 'Melody', .375, .8), 'guitar': ('guitar', 'Harmony', .2, .7),
+         'pad': ('pad', 'Harmony', .2, .65), 'blip': ('blip', 'Melody', .4, .8),
+         'drop': ('drop', 'Bass', .2, .8)}
+SPEC_VOICES = {role: 'synth:score-' + part[0] for role, part in PARTS.items()}
+
+
+def score_role(name):
+    import re
+    text = name.lower()
+    words = set(re.findall('[a-z]+', text))
+    if is_drums(name) or words & {'drum', 'drums', 'kit'}:
+        return 'drums'
+    for role, aliases in [('drop', {'drop'}), ('blip', {'blip', 'blips'}), ('bells', {'bell', 'bells', 'glockenspiel'}),
+                          ('bass', {'bass'}), ('guitar', {'guitar', 'guitars'}), ('pad', {'pad', 'pads'}),
+                          ('lead', {'lead', 'melody'})]:
+        if words & aliases:
+            return role
+    return 'bass' if 'bass' in text else 'lead' if text.startswith(('lead', 'melod')) else 'keys'
+
+
 KIT = {36: (35,), 37: (56, 75, 76, 77), 38: (40,), 41: (43, 64, 66), 45: (47, 61, 63), 48: (50, 60, 62, 65), 42: (44, 54, 69, 70, 82), 49: (52, 55, 57), 51: (53, 59),
        39: (), 46: ()}         # the pieces of synth:score-kit and the General MIDI drums each one stands in for; anything else is a rim click
 KIT = {k: piece for piece, more in KIT.items() for k in (piece, *more)}
 
 
+def score_parts(S, tracks):
+    """Route by note onset. song.json score_roles maps exact track names to role:bar lists."""
+    rules = S.cfg.get('score_roles', {})
+    if not isinstance(rules, dict):
+        raise SystemExit('score_roles must be a track -> role -> bars object')
+    for name, mapping in rules.items():
+        if sum(nm == name for nm, _ in tracks) != 1 or not isinstance(mapping, dict):
+            raise SystemExit('score_roles needs a unique track name and role map: ' + name)
+    for name, notes in tracks:
+        routing = {}
+        default = score_role(name)
+        for role, bars in rules.get(name, {}).items():
+            if role not in PARTS:
+                raise SystemExit('unknown score role: ' + role)
+            if bars == '*':
+                default = role
+                continue
+            try:
+                selected = bars_of(bars)
+            except ValueError:
+                selected = []
+            if not selected or min(selected) < 1 or routing.keys() & set(selected):
+                raise SystemExit('invalid or overlapping score_roles bars for ' + name)
+            routing.update(dict.fromkeys(selected, role))
+        groups = collections.defaultdict(list)
+        for note in notes:
+            groups[routing.get(S.bar_of(note['c']), default)].append(note)
+        for role, group in groups.items():
+            yield name if role == default else name + ' ' + role, role, group
+
+
 def cmd_spec(S, a):
     """the corrected notes as a notewright song spec (render it, then `check`): one track per role with the built-in score
     voices, or your own with --voices lead=<instrument>,keys=...,bass=...,drums=..."""
-    voices = dict(SPEC_VOICES, **dict(x.split('=', 1) for x in (a.voices or '').split(',') if x))
+    voices = SPEC_VOICES.copy()
+    for item in a.voices.split(',') if a.voices else ():
+        role, _, instrument = item.strip().partition('=')
+        if role.strip() not in voices or not instrument.strip():
+            raise SystemExit('--voices expects role=instrument, roles: ' + ', '.join(voices))
+        voices[role.strip()] = instrument.strip()
     pick = S.num if S.cfg.get('pickup_beats') else 0
     spec = {'title': a.title or S.cfg.get('title', 'song'), 'bpm': S.bpm, 'meter': S.num, 'instruments': {}, 'tracks': {}, 'notes': {}}
     swapped = collections.Counter()
-    gain = {'lead': 0.4, 'keys': 0.3, 'bass': 0.5, 'drums': 0.5}
-    for nm, ns in load_notes(os.path.join(S.folder, a.file)):
-        role = 'drums' if is_drums(nm) else 'bass' if 'bass' in nm.lower() else 'lead' if nm.lower().startswith(('lead', 'melod')) else 'keys'
-        name = ''.join(ch for ch in nm if ch.isalnum() or ch in ' -_').strip() or role
+    for nm, role, ns in score_parts(S, load_notes(os.path.join(S.folder, a.file))):
+        _, layer, gain, velocity = PARTS[role]
+        base = name = ''.join(ch for ch in nm if ch.isalnum() or ch in ' -_').strip() or role
+        index = 1
+        while name in spec['tracks']:
+            index += 1
+            name = '%s %d' % (base, index)
         spec['instruments'][role] = voices[role]
-        spec['tracks'][name] = {'instrument': role, 'layer': {'lead': 'Melody', 'keys': 'Harmony', 'bass': 'Bass', 'drums': 'Drums'}[role], 'gain': gain[role]}
+        spec['tracks'][name] = {'instrument': role, 'layer': layer, 'gain': gain}
         ev = []
         for n in ns:
             b = S.cell_beats(n['c']) + pick
@@ -1268,7 +1329,7 @@ def cmd_spec(S, a):
                 key = KIT.get(n['p'], 37) if kit else n['p']
                 swapped[n['p'], key] += key != n['p']
                 ev.append('%g %g %d @%g' % (round(b, 4), round(S.cell_beats(n['c'] + n['d']) + pick - b, 4) if role != 'drums' else 0.25, key,
-                                            {'lead': 0.8, 'keys': 0.65, 'bass': 0.8, 'drums': 0.55 if n['p'] in (42, 44, 46, 49, 51, 57) else 0.85}[role]))
+                                            .55 if role == 'drums' and n['p'] in (42, 44, 46, 49, 51, 57) else velocity))
         spec['notes'][name] = ' | '.join(ev)
     path = os.path.join(S.folder, a.out)
     with open(path, 'w', encoding='utf-8') as f:
@@ -1278,10 +1339,24 @@ def cmd_spec(S, a):
     print('%s: %d tracks; after rendering: check <wav> --t0 %.4f' % (path, len(spec['tracks']), pick * S.beat))
 
 
+def cmd_compare(S, a):
+    """JSON differences against original.wav on the measured song grid, including the pickup bar of a spec render."""
+    from compare_wav import compare
+    if S.side:
+        raise SystemExit('compare measures stereo width directly. Use --side with check or cmp.')
+    try:
+        result = compare(os.path.join(S.folder, 'original.wav'), a.wav, S.bpm, S.num, S.t0, a.t0, a.limit)
+    except (OSError, ValueError) as exc:
+        raise SystemExit(str(exc))
+    print(json.dumps(result, indent=2, allow_nan=False))
+
+
 def _render(S, wav, t0):
-    sr, y = read_wav(wav)
+    sr, y = read_wav(wav, S.side)
     if sr != S.sr:
-        raise SystemExit('the render is %d Hz, the original %d Hz' % (sr, S.sr))
+        from scipy.signal import resample_poly
+        divisor = math.gcd(sr, S.sr)
+        y = resample_poly(y, S.sr // divisor, sr // divisor)
     return y
 
 
@@ -1290,7 +1365,9 @@ def cmd_check(S, a):
     0.8). Look for bars far below their neighbours, in the whole range, the bass and the top."""
     y = _render(S, a.wav, a.t0)
     ren = compute_spec(y, S.sr)
-    n = a.bars or min(S.nbars, int((len(y) / S.sr - a.t0) / S.barlen) + 1) - 1
+    n = a.bars or math.floor(min(len(S.x) / S.sr - S.t0, len(y) / S.sr - a.t0) / S.barlen + 1e-8)
+    if n < 1:
+        raise SystemExit('no complete aligned bars, check --t0')
     for name, lo, hi in (('whole C2-C7', 36, 96), ('bass E1-B2', 28, 47), ('top C5-C7', 72, 96)):
         vals = []
         for b in range(1, n + 1):
@@ -1300,6 +1377,9 @@ def cmd_check(S, a):
         for i in range(0, n, 8):
             print('  m%-3d ' % (i + 1) + ' '.join('%.2f' % v for v in vals[i:i + 8]))
         ok = [v for v in vals if v >= 0]
+        if not ok:
+            print('  no comparable bars')
+            continue
         print('  median %.2f, lowest bars %s' % (float(np.median(ok)), ', '.join('m%d(%.2f)' % (i + 1, v) for i, v in sorted(enumerate(vals), key=lambda t: t[1])[:5])))
 
 
@@ -1309,6 +1389,8 @@ def cmd_cmp(S, a):
     bars = bars_of(a.bars)
     ps = [pitch(x) for x in a.pitches.split(',')]
     y = _render(S, a.wav, a.t0).astype(np.float64)
+    if not np.any(y) or not np.any(S.x):
+        raise SystemExit('cannot match levels with a silent channel')
     g = math.sqrt(float(np.mean(S.x.astype(np.float64) ** 2)) / float(np.mean(y ** 2)))
     y = (y * g).astype(np.float32)
     for tag, x, dt in (('original', None, 0.0), ('render (%+.1f dB)' % (20 * math.log10(g)), y, a.t0 - S.t0)):
@@ -1439,9 +1521,11 @@ def main():
     add('draft', cmd_draft, P('--mode', choices=['careful', 'normal', 'bold'], default='normal'), P('--tracks', choices=['roles', 'keep'], default='roles', help='sort the notes by role, or keep the tracks of the transcription'),
         P('--alike', type=float, help='likeness from which two bars count as the same music (default: from the song)'))
     add('trace', cmd_trace, P('--file', default='fixed_notes.json'), P('--midi', help='the corrected MIDI to compare with the notes'))
-    add('spec', cmd_spec, P('--file', default='fixed_notes.json'), P('--out', default='spec.json'), P('--voices', help='lead=...,keys=...,bass=...,drums=...'), P('--title'))
-    add('check', cmd_check, P('wav'), P('--t0', type=float, default=0.0, help='seconds of bar 1 beat 1 in the render'), P('--bars', type=int))
-    add('cmp', cmd_cmp, bars, P('pitches'), P('--wav', required=True), P('--t0', type=float, default=0.0))
+    add('spec', cmd_spec, P('--file', default='fixed_notes.json'), P('--out', default='spec.json'), P('--voices', help='role=instrument, roles: ' + ', '.join(PARTS)), P('--title'))
+    downbeat = P('--t0', type=float, help='first full downbeat in the render, seconds (default: spec pickup or 0)')
+    add('compare', cmd_compare, P('wav'), downbeat, P('--limit', type=int, default=8))
+    add('check', cmd_check, P('wav'), downbeat, P('--bars', type=int))
+    add('cmp', cmd_cmp, bars, P('pitches'), P('--wav', required=True), downbeat)
     add('notes', cmd_notes, P('track', nargs='?', default=''), bars, P('--drums', action='store_true'), P('--file', default='fixed_notes.json'))
     add('view', cmd_view, P('bar', type=int), P('n', type=int, nargs='?', default=4), P('--lo', type=pitch, default=28), P('--hi', type=pitch, default=100),
         P('--tag', default='raw'), P('--over', help='draw this MIDI instead of the transcription'), P('--shift', type=float),
@@ -1449,7 +1533,10 @@ def main():
     a = ap.parse_args()
     if a.cmd == 'start':
         return cmd_start(a)
-    a.fn(Song(a.folder, a.mid, a.side), a)
+    song = Song(a.folder, a.mid, a.side)
+    if a.cmd in ('compare', 'check', 'cmp') and a.t0 is None:
+        a.t0 = song.barlen if song.cfg.get('pickup_beats') else 0.0
+    a.fn(song, a)
 
 
 if __name__ == '__main__':

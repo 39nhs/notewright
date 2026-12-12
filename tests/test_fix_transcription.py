@@ -269,6 +269,13 @@ class Grid(unittest.TestCase):
         self.assertAlmostEqual(cfg["bpm"], GRID["bpm"], delta=0.02)
         self.assertAlmostEqual(cfg["t0"], GRID["t0"], delta=0.03)
         self.assertEqual(cfg["note"], "mine", "other keys of song.json stay")
+        original = str(Path(self.tmp, "original.wav"))
+        report = json.loads(self.run_ear("compare", original, "--limit", "1"))
+        row = report["inspect"][0]  # ranked by discrepancy, not chronological
+        self.assertAlmostEqual(row["render_s"], row["bar"] * 60 * cfg["num"] / cfg["bpm"], places=3)
+        same = json.loads(self.run_ear("compare", original, "--t0", str(cfg["t0"])))
+        self.assertEqual(same["median_gain_db"], 0)
+        self.assertTrue(all(v == 0 for v in same["median_bands_db"].values()))
         self.assertEqual(ear.check_grid(ear.Song(self.tmp)), [])
         self.assertNotIn("does not fit", self.run_ear("draft"))
         self.assertIn("consistent", self.run_ear("trace", "--file", "draft_notes.json", "--midi", "draft.mid"))
@@ -300,6 +307,33 @@ class Grid(unittest.TestCase):
 
 @unittest.skipIf(ear is None, "numpy and scipy are not installed")
 class Draft(unittest.TestCase):
+    def test_spec_roles_and_section_changes(self):
+        names = ["Bells", "Synth lead", "Rhythm guitar", "Piano RH", "Piano LH", "Electric bass", "Drums"]
+        self.assertEqual([ear.score_role(x) for x in names],
+                         ["bells", "lead", "guitar", "keys", "keys", "bass", "drums"])
+        with tempfile.TemporaryDirectory() as tmp:
+            rules = {"Synth lead": {"blip": "2", "pad": "3-4"}}
+            Path(tmp, "song.json").write_text(json.dumps({"bpm": 120, "num": 4, "score_roles": rules}))
+            song = ear.Song(tmp)
+            notes = [ear.N(i * 16, 1, 60) for i in range(5)]
+            tracks = [("Synth lead", notes)]
+            parts = list(ear.score_parts(song, tracks))
+            self.assertEqual([(role, len(ns)) for _, role, ns in parts], [("lead", 2), ("blip", 1), ("pad", 2)])
+            song.cfg["score_roles"]["Synth lead"]["pad"] = "2-4"
+            with self.assertRaisesRegex(SystemExit, "overlapping"):
+                list(ear.score_parts(song, tracks))
+
+    def test_render_matches_rate_and_side(self):
+        from scipy.io import wavfile
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "stereo.wav")
+            x = np.sin(2 * np.pi * 440 * np.arange(48000) / 48000).astype(np.float32)
+            wavfile.write(path, 48000, np.column_stack([x, -x]))
+            y = ear._render(SimpleNamespace(sr=44100, side=True), path, 0)
+            self.assertEqual(len(y), 44100)
+            self.assertAlmostEqual(float(y.max()), 1, places=2)
+
     def test_draft_mends_known_mistakes_and_every_note_is_accounted_for(self):
         tmp = tempfile.mkdtemp(prefix="notewright-test-fix-")
         try:
