@@ -709,7 +709,8 @@ def cmd_convert(args):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="notewright", description=f"notewright {__version__}: compose with the com.graze.music engine")
+    parser = argparse.ArgumentParser(prog="notewright", description=f"notewright {__version__}: compose with the com.graze.music engine",
+                                     epilog="Optional score synthesis: python notewright.py preview --help (numpy, scipy, FFmpeg)")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("doctor", help="check Python, .NET/Mono, the renderer build, instrument downloads and MuseScore")
     p = sub.add_parser("setup", help="start-of-work check that fixes what it can (test render on each runtime, keeps the fastest that works); cached")
