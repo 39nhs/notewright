@@ -1339,6 +1339,18 @@ def cmd_spec(S, a):
     print('%s: %d tracks; after rendering: check <wav> --t0 %.4f' % (path, len(spec['tracks']), pick * S.beat))
 
 
+def cmd_compare(S, a):
+    """JSON differences against original.wav on the measured song grid, including the pickup bar of a spec render."""
+    from compare_wav import compare
+    if S.side:
+        raise SystemExit('compare measures stereo width directly. Use --side with check or cmp.')
+    try:
+        result = compare(os.path.join(S.folder, 'original.wav'), a.wav, S.bpm, S.num, S.t0, a.t0, a.limit)
+    except (OSError, ValueError) as exc:
+        raise SystemExit(str(exc))
+    print(json.dumps(result, indent=2, allow_nan=False))
+
+
 def _render(S, wav, t0):
     sr, y = read_wav(wav, S.side)
     if sr != S.sr:
@@ -1510,8 +1522,10 @@ def main():
         P('--alike', type=float, help='likeness from which two bars count as the same music (default: from the song)'))
     add('trace', cmd_trace, P('--file', default='fixed_notes.json'), P('--midi', help='the corrected MIDI to compare with the notes'))
     add('spec', cmd_spec, P('--file', default='fixed_notes.json'), P('--out', default='spec.json'), P('--voices', help='role=instrument, roles: ' + ', '.join(PARTS)), P('--title'))
-    add('check', cmd_check, P('wav'), P('--t0', type=float, default=0.0, help='seconds of bar 1 beat 1 in the render'), P('--bars', type=int))
-    add('cmp', cmd_cmp, bars, P('pitches'), P('--wav', required=True), P('--t0', type=float, default=0.0))
+    downbeat = P('--t0', type=float, help='first full downbeat in the render, seconds (default: spec pickup or 0)')
+    add('compare', cmd_compare, P('wav'), downbeat, P('--limit', type=int, default=8))
+    add('check', cmd_check, P('wav'), downbeat, P('--bars', type=int))
+    add('cmp', cmd_cmp, bars, P('pitches'), P('--wav', required=True), downbeat)
     add('notes', cmd_notes, P('track', nargs='?', default=''), bars, P('--drums', action='store_true'), P('--file', default='fixed_notes.json'))
     add('view', cmd_view, P('bar', type=int), P('n', type=int, nargs='?', default=4), P('--lo', type=pitch, default=28), P('--hi', type=pitch, default=100),
         P('--tag', default='raw'), P('--over', help='draw this MIDI instead of the transcription'), P('--shift', type=float),
@@ -1519,7 +1533,10 @@ def main():
     a = ap.parse_args()
     if a.cmd == 'start':
         return cmd_start(a)
-    a.fn(Song(a.folder, a.mid, a.side), a)
+    song = Song(a.folder, a.mid, a.side)
+    if a.cmd in ('compare', 'check', 'cmp') and a.t0 is None:
+        a.t0 = song.barlen if song.cfg.get('pickup_beats') else 0.0
+    a.fn(song, a)
 
 
 if __name__ == '__main__':

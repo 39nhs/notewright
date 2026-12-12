@@ -22,7 +22,7 @@ python3 "<skill>/scripts/ear.py" <song folder> [--mid FILE] [--side] <command> .
 ```
 
 `<skill>` is this skill's folder (in the notewright plugin: `${CLAUDE_PLUGIN_ROOT}/skills/fix-transcription`); on Windows use
-`python` instead of `python3`. `ear.py` prints text tables and `compare_wav.py` emits JSON. The helper scripts are not
+`python` instead of `python3`. `ear.py` prints text tables except for `compare`, which emits JSON. The helper scripts are not
 standard-library only: they need Python 3.9+, `numpy` and `scipy` (`view` also `matplotlib`). If those are missing: on the
 user's own computer, tell the user the command (`python3 -m pip install numpy scipy`) and ask before installing; in a
 disposable sandbox (claude.ai chat, Cowork, a cloud session), install them yourself. Input audio is WAV: convert mp3/ogg with
@@ -53,6 +53,7 @@ pitch and compare only within one song.
 | `diff <bar> <bars>` | what one bar has that bars with the same backing lack: takes a melody out of a thick mix |
 | `trace [--file F] [--midi M]` | every corrected note checked one to one against the transcription, and the MIDI against the notes |
 | `spec [--file F] [--voices lead=...,keys=...]` | the corrected notes as a notewright song spec, ready to `render` |
+| `compare <render.wav> [--t0 S] [--limit N]` | JSON differences in level, bands, stereo width and dynamics on the measured grid |
 | `check <render.wav> --t0 S` | bar-by-bar likeness of a render of your corrected notes and the original, whole / bass / top |
 | `cmp <bars> <pitches> --wav R --t0 S` | the same ruler on original and render side by side: what only one of them has |
 | `notes [track] <bars> [--drums]` | your corrected notes (`*` measured, `~` inferred) |
@@ -65,6 +66,10 @@ lead (`--side peaks 9-12`).
 MIDI + `fixed_notes.json` + `fix_log.txt`); `import ear` gives the same measurements as functions.
 
 ## Comparing WAVs without audio playback
+
+For the recording in the song folder, run `ear.py <folder> compare <render.wav>`. It reads the measured grid
+from `song.json`. Like `cmp` and `check`, it expects a full extra bar in a spec render when `pickup_beats` is set.
+For renders from other tools pass `--t0 S` explicitly (including `--t0 0` when there is no pickup).
 
 For a request to match a previous preview, use **that preview** as the reference for tone and mix. Use the
 original recording for transcription. Confirm the file names in the report. If you can only process text,
@@ -103,7 +108,7 @@ step is wrong if the grid is wrong.
    map is thrown away), where the beat is, which beat is beat 1, and how late the MIDI is. Read its report. Every line that
    starts with `!` is a doubt it could not settle - beat 1 not certain, a beat that moves (rubato), no clear beat, notes
    closer together than a 16th - and is yours to settle with `tempo`, `offset`, `drums` and `onsets --summary` before going
-   on. What it never sets: a pickup (`pickup_beats`), swing (`swing`), a meter the MIDI does not state (`num`). Then `dump` a
+   on. Verify any detected pickup (`pickup_beats`), swing (`swing`) and the meter (`num`) separately. Then `dump` a
    bar you can check against `drums` and `hear`. `draft` measures the grid again and says so when `song.json` does not fit.
 3. **Map the song.** `form`: sections, repeats (likeness ≥ 0.95 = the same music), bars where a track has no notes although
    the level is the same as its neighbours.

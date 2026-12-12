@@ -269,6 +269,13 @@ class Grid(unittest.TestCase):
         self.assertAlmostEqual(cfg["bpm"], GRID["bpm"], delta=0.02)
         self.assertAlmostEqual(cfg["t0"], GRID["t0"], delta=0.03)
         self.assertEqual(cfg["note"], "mine", "other keys of song.json stay")
+        original = str(Path(self.tmp, "original.wav"))
+        report = json.loads(self.run_ear("compare", original, "--limit", "1"))
+        row = report["inspect"][0]  # ranked by discrepancy, not chronological
+        self.assertAlmostEqual(row["render_s"], row["bar"] * 60 * cfg["num"] / cfg["bpm"], places=3)
+        same = json.loads(self.run_ear("compare", original, "--t0", str(cfg["t0"])))
+        self.assertEqual(same["median_gain_db"], 0)
+        self.assertTrue(all(v == 0 for v in same["median_bands_db"].values()))
         self.assertEqual(ear.check_grid(ear.Song(self.tmp)), [])
         self.assertNotIn("does not fit", self.run_ear("draft"))
         self.assertIn("consistent", self.run_ear("trace", "--file", "draft_notes.json", "--midi", "draft.mid"))

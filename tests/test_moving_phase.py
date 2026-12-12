@@ -13,4 +13,3 @@ class MovingPhase(unittest.TestCase):
         for rate in [16000, 48000]:
             samples = additive.render(voice, 102.5, seconds=.25, rate=rate)
             self.assertAlmostEqual(samples[rate // 10], math.exp(-1), places=6)
-
