@@ -114,7 +114,8 @@ No threshold is a level from another song:
 - **Chopped notes first.** Four or more short notes of one pitch in a row are one held note when they rise no more than any other
   cell of that pitch nearby does - judged only where those cells stay quiet. In a dense mix every cell "rises" by 7-10 dB and a real
   repeated guitar note looks exactly like a held one: such runs stay as written and are listed.
-- **Removed** (always with the reason in the log): silent where written; hardly believed and no louder than the overtone the note
+- **Removed** (always with the reason in the log): silent where written (it does not stand out, or it is as quiet as a pitch
+  nobody wrote and stands out less than a heard note does); hardly believed and no louder than the overtone the note
   under it gives anyway; a smear of the louder semitone beside it; a bass octave 12 dB or more under the bass; written where the
   same pitch was still sounding, with no new stroke and 10 dB under where that note began (a ringing note written twice).
 - **Added:** what the model believes at least as much as places that are transcribed (the limit is the lowest belief at which 80%
@@ -129,6 +130,8 @@ precision 0.93 → 0.96-0.97, recall 0.81-0.84 → 0.87-0.92, 88-97% of the adde
 chopped as well and one part missing from every verse: precision 0.54-0.71 → 0.79-0.90, but at most a fifth of the missing part came
 back. On seventeen real recordings the render came closer to the original in every one (median likeness up 0.001-0.021) and stayed
 behind the correction by hand in eleven of them, mostly the top line: go on with the sections below.
+On 48 further recordings run unattended from the WAV and the MIDI alone (the grid as `start` measured it, compared with voices
+that hold): closer in 32, the same within 0.002 in 12, further in 4 (median +0.006, best +0.024, worst -0.011).
 
 When `transcribed_there` is far under 0.8 the transcription does not fit the recording: check the grid before anything else.
 `draft` measures the grid itself first and prints `! the grid in song.json does not fit the recording` with what is off.

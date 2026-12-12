@@ -127,6 +127,8 @@ Tried for `draft` on songs whose true score is known, and left out. Do not bring
 - Beat 1 from the transcription's bar lines, or from where the kick and the snare are strongest: the first is right in half the
   songs, the second fails wherever the kick plays all four beats or there are no drums. How much the sound changes from bar to bar
   found the hand-set beat 1 in 44 of 46 songs; together with the beat-level change and the held notes, 46 of 47.
+- "As quiet as a pitch nobody wrote, so it is not in the recording" for a note that stands 6 dB above its neighbours: in a quiet
+  passage of a piano solo that took the melody (the render lost 0.02 in four bars). A note that stands out like a heard one stays.
 - "A note written while the same pitch still rings, with no new stroke, is that note ringing": safe only for a note the model hardly
   believes (under 0.1) that has fallen 10 dB. At a belief under 0.2 it takes real repeated notes that are played softer.
 

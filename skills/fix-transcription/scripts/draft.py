@@ -300,8 +300,8 @@ class Draft:
             over_beside = max(on[k, span].max() for k in (i - 1, i + 1) if 0 <= k < len(on)) - on[i, span].max()
             why = None
             if belief < GONE / strict:
-                if stands < 3 or max(level[i, span].max(), (late - loud)[i, span].max()) < quiet:
-                    why = 'not in the recording'
+                if stands < 3 or (stands < 6 and max(level[i, span].max(), (late - loud)[i, span].max()) < quiet):
+                    why = 'not in the recording'      # as quiet as a pitch nobody wrote - unless it stands out the way a heard note does
                 elif over[i, span].max() < 0:
                     why = 'no louder than the overtone of the note under it'
                 elif over_beside >= 6:
