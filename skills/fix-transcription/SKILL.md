@@ -34,7 +34,8 @@ pitch and compare only within one song.
 
 | Command | What it answers |
 |---|---|
-| `start` | writes `song.json` from the MIDI (tempo, meter, the transcriber's start offset), lists the tracks, builds `spec.npz` |
+| `start [--as-written]` | lists the tracks, builds `spec.npz`, measures the grid from the recording (tempo, beat, beat 1, start offset) and writes it to `song.json`; `--as-written` takes the MIDI's own numbers instead. An existing `song.json` is kept |
+| `grid [--bpm B] [--span S] [--write]` | the same measurement again with its evidence, against what `song.json` says; `--write` puts it into `song.json` |
 | `tempo [--bpm B --span S]` | the real tempo, the beat phase, and which beat is beat 1 (kick / snare / highs per beat) |
 | `offset` | how late the MIDI is against the audio, whole song and per 20 s (a drift shows as different values) |
 | `onsets <bar> [n] [--summary]` | how far real hits sit from the grid: swing shows as odd cells late, a wrong `t0` as all cells off |
@@ -98,10 +99,12 @@ step is wrong if the grid is wrong.
 
 1. **Set up the song folder** (`start`). Read the track list sceptically: the names are labels the transcriber changed its
    mind about, not instruments.
-2. **Fix the grid before any note.** `offset` (start offset; the transcriber may have written it into the MIDI) → `tempo`
-   (one fixed tempo measured from the audio; throw the transcriber's tempo map away) → beat 1 (kick on 1, snare/clap on 2 and
-   4; a first note before it is a pickup, set `pickup_beats`) → `onsets --summary` (swing; residual offset). Write the results
-   to `song.json`, then `dump` a bar you can check against `drums` and `hear`.
+2. **Check the grid before any note.** `start` has measured it: one fixed tempo from the recording (the transcriber's tempo
+   map is thrown away), where the beat is, which beat is beat 1, and how late the MIDI is. Read its report. Every line that
+   starts with `!` is a doubt it could not settle - beat 1 not certain, a beat that moves (rubato), no clear beat, notes
+   closer together than a 16th - and is yours to settle with `tempo`, `offset`, `drums` and `onsets --summary` before going
+   on. What it never sets: a pickup (`pickup_beats`), swing (`swing`), a meter the MIDI does not state (`num`). Then `dump` a
+   bar you can check against `drums` and `hear`. `draft` measures the grid again and says so when `song.json` does not fit.
 3. **Map the song.** `form`: sections, repeats (likeness ≥ 0.95 = the same music), bars where a track has no notes although
    the level is the same as its neighbours.
 4. **Draft.** `draft`, then read `draft_log.txt`: the note counts, the removed notes, the pieces it says it cannot tell apart, the

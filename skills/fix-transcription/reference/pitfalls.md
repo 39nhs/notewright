@@ -17,6 +17,11 @@ Each line was a mistake first. "Check" names the command that shows it.
 | A note that anticipates the beat (cell 7, 15) is written on the beat (8, 0) | same | `fine` on both cells |
 | Beat phase an 8th off | 16th phases tie "100 0 100 0" | transcribed kicks on cells 0/4/8/12 |
 | A pad's chord change written one cell late; the song's first chord missing | slow attack | `low` / `sustain` around the change |
+| Tempo and beat right, every bar line two beats off | the transcriber's bar lines say nothing about beat 1 (they agreed with the recording in half of 40 songs; a start offset of exactly one beat is its default, not a measurement) | `grid`: the beat-1 rows and the margin |
+| The song at half its tempo (60 for 120), four notes to a cell | the transcriber counted the beat at half speed | `grid` doubles the tempo when most gaps between note starts are shorter than a 16th, and says so |
+| The MIDI's first tempo is far from the song's | a lead-in or pickup got a tempo of its own | `grid` starts from the tempo the map holds longest |
+| Notes seconds after the recording ends | the transcription was made from another cut, or wrote notes into the fade-out | `draft` drops and counts them |
+| Notes before bar 1 | a pickup | `grid` sets `pickup_beats`; the written MIDI gets a bar in front |
 
 ## Instrument labels
 
@@ -103,6 +108,10 @@ Each line was a mistake first. "Check" names the command that shows it.
 - When choosing which bars lack notes, count only notes that were in the transcription - not notes already moved in.
 - Moving anything between repeats needs the repeats to *sound* alike first (≥ 0.88 for patterns, ≥ 0.95 for notes), and a
   second time round a song may have a different melody over the same chords.
+- Comparing two versions by likeness: a note both versions have must play on the same instrument in both. Sorting each version
+  into lead, chords and bass anew moves dozens of notes to another voice and shifts likeness more than the corrections do.
+- Likeness cannot judge an overtone that was removed: the render's voices have weaker overtones than the recording, and the
+  wrong note was standing in for them. A song can lose 0.01-0.02 from removals that are right. Known scores judge those.
 
 ## Automatic rules that failed on known scores
 
@@ -115,6 +124,13 @@ Tried for `draft` on songs whose true score is known, and left out. Do not bring
 - Joining runs of two or three short notes, alone or pooled per pitch: it joins real repeated bass notes.
 - Reading bass strokes from the low band's envelope over the whole song: kicks and the decay of the last note hide them. It works
   for one section at a time, when the table shows clear strokes.
+- Beat 1 from the transcription's bar lines, or from where the kick and the snare are strongest: the first is right in half the
+  songs, the second fails wherever the kick plays all four beats or there are no drums. How much the sound changes from bar to bar
+  found the hand-set beat 1 in 44 of 46 songs; together with the beat-level change and the held notes, 46 of 47.
+- "As quiet as a pitch nobody wrote, so it is not in the recording" for a note that stands 6 dB above its neighbours: in a quiet
+  passage of a piano solo that took the melody (the render lost 0.02 in four bars). A note that stands out like a heard one stays.
+- "A note written while the same pitch still rings, with no new stroke, is that note ringing": safe only for a note the model hardly
+  believes (under 0.1) that has fallen 10 dB. At a belief under 0.2 it takes real repeated notes that are played softer.
 
 ## Limits (say them in the report)
 
