@@ -72,6 +72,37 @@ Sanity check: `E drums 5-8` should show kicks on beats and snares on 2 and 4; `E
 
 Write the form down (sections with bar ranges) before touching notes; everything later refers to it.
 
+## 3b. The draft
+
+```
+E draft                         # --mode careful | bold, --tracks keep (the transcription's tracks instead of roles)
+E trace --file draft_notes.json --midi draft.mid
+```
+
+The transcription is mostly right, so it is the teacher. `draft` measures every (pitch, cell) of the song, learns from the transcribed
+notes what "a note starts here" looks like in this recording, and judges each bar with a model that has not seen it or its neighbours.
+No threshold is a level from another song:
+
+- **Chopped notes first.** Four or more short notes of one pitch in a row are one held note when they rise no more than any other
+  cell of that pitch nearby does - judged only where those cells stay quiet. In a dense mix every cell "rises" by 7-10 dB and a real
+  repeated guitar note looks exactly like a held one: such runs stay as written and are listed.
+- **Removed** (always with the reason in the log): silent where written; hardly believed and no louder than the overtone the note
+  under it gives anyway; a smear of the louder semitone beside it; a bass octave 12 dB or more under the bass.
+- **Added:** what the model believes at least as much as places that are transcribed (the limit is the lowest belief at which 80%
+  of such places are), that rises or repeats, stands out, is louder than an overtone and is not a layer that only the fuller
+  bars have. 78 when it is heard in the bar, 64 when it comes from bars that sound alike.
+- **Drums:** each piece is learned from the bars that have it and only used when it can be told apart there (the precision and recall
+  are printed). A section without any drums transcribed stays empty: see 5.
+- **Not decided** goes to the end of the log: notes it doubts, notes it half believes, bars where a whole layer may be missing.
+
+What it is worth, on six spoiled copies of three songs with a known score (12% of the notes and 8% of the bars left out, 6% wrong notes):
+precision 0.93 → 0.96-0.97, recall 0.81-0.84 → 0.87-0.92, 88-97% of the added and all of the removed notes right. With long notes
+chopped as well and one part missing from every verse: precision 0.54-0.71 → 0.79-0.90, but at most a fifth of the missing part came
+back. On seventeen real recordings the render came closer to the original in every one (median likeness up 0.001-0.021) and stayed
+behind the correction by hand in eleven of them, mostly the top line: go on with the sections below.
+
+When `transcribed_there` is far under 0.8 the transcription does not fit the recording: check the grid before anything else.
+
 ## 4. Bass
 
 ```
@@ -126,6 +157,8 @@ E bands 13,17,33 14,18,34       # rise of every band, averaged over bars of the 
   cell), move the union of its bars' patterns, re-measure the kicks. Vel 78 where the band supports the cell, 64 where it
   does not. When nothing in the song has drums transcribed, average the bands over bars of the same form, write what they
   show at 78, and put "drums not backed by the transcription" at the top of the report.
+- **Nothing but a few rises:** add `--fall`. Over the bars of one section a drum shows as a cell that rises 9 dB or more *and* drops
+  10 dB or more inside the cell in one band (often 150-400 Hz for a soft kit); a chord coming in rises and stays.
 - **Fills:** a transition bar with low bass-likeness - print the loudest low pitch per cell; toms step down cell by cell.
 - A tambourine/shaker written as long 16ths may be the high transients of a strummed riff: does it still sound in bars where
   the riff rests?
@@ -184,6 +217,9 @@ E check render.wav --t0 <seconds of bar 1 beat 1 in the render>
 E cmp 25,26 G1,D3 --wav render.wav --t0 <same>
 ```
 
+- **Compare versions only with the same instruments, and try two sets** (one that decays, one that holds). A decaying piano scores a
+  held note chopped into 16ths *higher* than the held note, because the repeats keep the level up: in one song the raw transcription beat the
+  corrected notes 0.764 to 0.746 on a piano and lost 0.747 to 0.768 on a voice that holds.
 - Typical: whole 0.80-0.90, bass 0.90+, top 0.80-0.85. Timbre sets the ceiling; do not chase the number.
 - One section far below the rest: measure its octaves first (a theme written one octave low gave 0.52 against 0.8
   elsewhere), then its bass.

@@ -104,6 +104,18 @@ Each line was a mistake first. "Check" names the command that shows it.
 - Moving anything between repeats needs the repeats to *sound* alike first (≥ 0.88 for patterns, ≥ 0.95 for notes), and a
   second time round a song may have a different melody over the same chords.
 
+## Automatic rules that failed on known scores
+
+Tried for `draft` on songs whose true score is known, and left out. Do not bring them back as a rule; use them as a question.
+
+- "It starts here and in the bars that sound alike, so it is a note" (to find a layer missing everywhere): 100% right in one song, 3% in
+  another, where drums with a pitch repeated just as faithfully. It is only listed as "a layer may be missing".
+- "Not distinguishable from a held note, so it is one" in a dense mix: it helped the known scores (which were not that dense) and
+  made four of seventeen real songs worse, the fast ones with a strummed or muted guitar. No evidence is not evidence of a hold.
+- Joining runs of two or three short notes, alone or pooled per pitch: it joins real repeated bass notes.
+- Reading bass strokes from the low band's envelope over the whole song: kicks and the decay of the last note hide them. It works
+  for one section at a time, when the table shows clear strokes.
+
 ## Limits (say them in the report)
 
 - This is reading a spectrum, not hearing. Presence of single chord tones inside a dense chorus cannot be decided.

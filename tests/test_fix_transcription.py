@@ -128,6 +128,92 @@ def make_song(folder, swing=None, pickup=False):
     return ear.Song(folder)
 
 
+TUNE = [[69, 72, 76, 72, 74, 77, 81, 77], [67, 71, 74, 71, 72, 76, 79, 76], [65, 69, 72, 69, 71, 74, 77, 74], [64, 67, 71, 67, 69, 72, 76, 72]]
+
+
+def make_long_song(folder):
+    """Sixteen bars (a four-bar phrase four times) of decaying tones with an overtone, a held low note per bar, and a transcription with
+    known mistakes: one note left out, one that is silent, one that is only an overtone, one held note written as sixteen short ones."""
+    Path(folder, "song.json").write_text(json.dumps({"title": "Long", "bpm": BPM, "num": 4, "t0": T0, "shift": T0, "mid": "take.mid"}), encoding="utf-8")
+    song = ear.Song(folder)
+    x = np.random.default_rng(1).normal(0, 1e-4, int((T0 + 16 * song.barlen + 0.5) * SR))
+
+    def add(cell, seconds, p, amp, decay):
+        k = np.arange(int(seconds * SR)) / SR
+        a, f = int(song.cell_t(cell) * SR), 440.0 * 2 ** ((p - 69) / 12.0)
+        x[a:a + len(k)] += amp * np.minimum(1, k / 0.004) * np.exp(-k / decay) * (np.sin(2 * math.pi * f * k) + 0.15 * np.sin(4 * math.pi * f * k))
+    lead, bass = [], []
+    for bar in range(1, 17):
+        for i, p in enumerate(TUNE[(bar - 1) % 4]):
+            add(song.at(bar, 2 * i), 0.5, p, 0.15, 0.2)
+            lead.append(ear.N(song.at(bar, 2 * i), 2, p))
+        low = TUNE[(bar - 1) % 4][0] - 24
+        add(song.at(bar, 0), 2.0, low, 0.2, 3.0)
+        bass += [ear.N(song.at(bar, c), 1, low) for c in range(16)] if bar == 7 else [ear.N(song.at(bar, 0), 16, low)]
+    from scipy.io import wavfile
+    wavfile.write(os.path.join(folder, "original.wav"), SR, (np.clip(x, -1, 1) * 32767).astype(np.int16))
+    lead = [n for n in lead if (n["c"], n["p"]) != (song.at(6, 4), 74)]
+    lead += [ear.N(song.at(3, 5), 1, 90), ear.N(song.at(10, 0), 2, TUNE[1][0] + 12)]
+    zero = ear.Song(folder)
+    zero.cfg = {}
+    ear.write_midi(zero, [("piano", 0, 0, lead), ("bass", 33, 1, bass)], os.path.join(folder, "take.mid"))
+    return ear.Song(folder)
+
+
+@unittest.skipIf(ear is None, "numpy and scipy are not installed")
+class Draft(unittest.TestCase):
+    def test_draft_mends_known_mistakes_and_every_note_is_accounted_for(self):
+        tmp = tempfile.mkdtemp(prefix="notewright-test-fix-")
+        try:
+            s = make_long_song(tmp)
+
+            def run(*args):
+                done = subprocess.run([sys.executable, str(SKILL / "scripts" / "ear.py"), tmp] + list(args),
+                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                return done.stdout
+            run("draft")
+            notes = [n for _, ns in ear.load_notes(os.path.join(tmp, "draft_notes.json")) for n in ns]
+            have = {(n["c"], n["p"]): n for n in notes}
+            self.assertIn((s.at(6, 4), 74), have, "the left-out note is back")
+            self.assertLess(have[s.at(6, 4), 74]["v"], 100, "and marked as not transcribed")
+            self.assertNotIn((s.at(3, 5), 90), have, "the silent note is gone")
+            self.assertNotIn((s.at(10, 0), TUNE[1][0] + 12), have, "the overtone is gone")
+            self.assertEqual([n["d"] for n in notes if n["p"] == TUNE[2][0] - 24 and s.bar_of(n["c"]) == 7], [16], "the chopped note is whole again")
+            log = Path(tmp, "draft_log.txt").read_text(encoding="utf-8")
+            for word in ("missed m6 c4 D5", "gone   m3 c5 F#6", "joined m7 c0 F2"):
+                self.assertIn(word, log)
+            truth = {(s.at(b, 2 * i), p) for b in range(1, 17) for i, p in enumerate(TUNE[(b - 1) % 4])} | {(s.at(b, 0), TUNE[(b - 1) % 4][0] - 24) for b in range(1, 17)}
+            self.assertEqual(set(have), truth)
+            self.assertIn("consistent", run("trace", "--file", "draft_notes.json", "--midi", "draft.mid"))
+            self.assertFalse(Path(tmp, "fixed_notes.json").exists())
+            ear.save_notes(os.path.join(tmp, "odd.json"), [("Lead", [ear.N(0, 2, 69, 100), ear.N(2, 2, 40, 100)]), ("Drums", [ear.N(0, 1, 77)])])
+            self.assertIn("do not add up", run("trace", "--file", "odd.json"))
+            self.assertIn("77 by 37", run("spec", "--file", "odd.json", "--out", "odd.spec.json"))
+            run("spec", "--file", "draft_notes.json")
+            spec = json.loads(Path(tmp, "spec.json").read_text(encoding="utf-8"))
+            self.assertEqual(sum(len(v.split(" | ")) for v in spec["notes"].values()), len(notes))
+            self.assertIn("D5+", run("diff", "2", "1,3", "--lo", "C4"))
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_side_signal_leaves_the_centre_out(self):
+        tmp = tempfile.mkdtemp(prefix="notewright-test-fix-")
+        try:
+            t = np.arange(SR) / SR
+            centre, left = np.sin(2 * math.pi * 440 * t) * 0.3, np.sin(2 * math.pi * 660 * t) * 0.1
+            from scipy.io import wavfile
+            path = os.path.join(tmp, "x.wav")
+            wavfile.write(path, SR, np.stack([centre + left, centre], axis=1).astype(np.float32))
+            side = ear.read_wav(path, side=True)[1]
+            self.assertTrue(np.allclose(side, left / 2, atol=1e-6))
+            wavfile.write(path, SR, centre.astype(np.float32))
+            with self.assertRaises(SystemExit):
+                ear.read_wav(path, side=True)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
 @unittest.skipIf(ear is None, "numpy and scipy are not installed")
 class Ear(unittest.TestCase):
     @classmethod

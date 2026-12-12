@@ -38,11 +38,12 @@ def info(path) -> dict:
     return {"channels": channels, "rate": rate, "bits": bits, "float": tag == 3, "frames": frames, "seconds": frames / rate}
 
 
-def write_mono16(path, samples, rate=44100):
+def write_mono16(path, samples, rate=44100, peak=None):
+    """The loudest sample becomes -1 dBFS; with `peak` (the loudest of a set) the files of a set keep their balance."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    peak = max(1e-9, max(abs(s) for s in samples))
-    scale = 0.89 * 32767 / peak  # -1 dBFS
+    own = max(1e-9, max(abs(s) for s in samples))
+    scale = min(0.89 * 32767 / (peak or own), 0.999 * 32767 / own)  # -1 dBFS
     with wave.open(str(path), "wb") as w:
         w.setnchannels(1)
         w.setsampwidth(2)

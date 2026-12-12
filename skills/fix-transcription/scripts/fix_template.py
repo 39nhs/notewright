@@ -8,6 +8,10 @@ Every rule below is a starting point that was right for some songs and wrong for
 this song with `ear.py` (the comment on each block names the command), and write what you decided into the change notes.
 Each run rewrites <title> (fixed).mid, fixed_notes.json and fix_log.txt from the transcription - never edit those by hand.
 
+To go on from the automatic draft instead of the raw transcription, run `ear.py <folder> draft` and take the notes from
+`ear.load_notes(os.path.join(HERE, 'draft_notes.json'))` (a list of (track name, notes on the grid)) in place of block 1's Q and D;
+blocks 3 and 4 have then been done. draft_log.txt says what it did and what it could not decide.
+
 Velocity is the provenance of a note:  100 = as transcribed   78 = measured in the audio, or moved   64 = inferred from the pattern
 """
 import os

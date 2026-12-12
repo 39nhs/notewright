@@ -48,7 +48,7 @@ Their values (and the values below) are format samples: take tempo, key, meter, 
 
 | Form | Meaning |
 |---|---|
-| `"synth:pad"` | built-in synth (no download): `sub-bass saw-bass saw-lead square-lead pad epiano organ bell pluck piano-synth`, `drum-kit` |
+| `"synth:pad"` | built-in synth (no download): `sub-bass saw-bass saw-lead square-lead pad epiano organ bell pluck piano-synth`, `drum-kit`; the `score-*` set (`score-lead score-guitar score-piano score-bass score-bells score-pad score-blip score-drop score-kit`) |
 | `"vsco2:harp"` | VSCO 2 CE orchestral instrument, downloaded on first use (`instruments find` lists ids) |
 | `"local:mylib/rhodes"` | an instrument registered with `instruments scan` / `add` |
 | `"find:warm pad"` or just `"warm pad"` | best search match (installed instruments win ties) |
