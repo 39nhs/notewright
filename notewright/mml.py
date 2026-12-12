@@ -952,7 +952,9 @@ def score(meta, game, dynamics="coarse", instruments=None, range_policy="warn", 
             if len(sheets) > 1:
                 warnings.add(f"track '{t['name']}': {len(sheets)} scores, one player each ({len(layered)} voices, "
                              f"{sum(len(text) for _, texts in sheets for text in texts)} characters); all of them start at bar 1, and "
-                             "the ones whose notes come later begin with rests")
+                             "the ones whose notes come later begin with rests" +
+                             ("; drums as note names ('--drums names') take fewer characters, not checked in the game"
+                              if t["drums"] and not letters else ""))
         else:
             layered = voices(notes, grid, t["drums"])
         if not layered:

@@ -623,7 +623,7 @@ def cmd_render(args):
                 meta["warnings"].append(f"pdf: {error}")
     if args.mml:
         result["mml"] = _write_mml(meta, args.mml, args.mml_dynamics, out_dir, slug, result["files"], None, args.mml_instrument,
-                                   args.mml_range)
+                                   args.mml_range, args.mml_limits, args.mml_drums, args.mml_voices)
     if args.unity:
         result["files"]["unity"] = str(export.unity_folder(song, meta, out_dir / "unity", slug))
     if args.credits:
@@ -667,19 +667,21 @@ def _instruments(pairs):
     return out
 
 
-def _write_mml(meta, games, dynamics, out_dir, slug, files, compare=None, instruments=None, range_policy="warn"):
+def _write_mml(meta, games, dynamics, out_dir, slug, files, compare=None, instruments=None, range_policy="warn", limits=None,
+               drum_form="n", voice_policy="fit"):
     """Writes <slug>.<game>.mml.txt per game; returns a summary per game (scores, character counts, ranges, warnings). compare: the
     spec's path, to also write <spec>.<game>.game.json next to it, a spec that plays the MML as the game reads it."""
     summary = {}
     for game in (list(mml.GAMES) if "all" in games else games):
-        result = mml.score(meta, game, dynamics, _instruments(instruments), range_policy)
+        result = mml.score(meta, game, dynamics, _instruments(instruments), range_policy, limits, drum_form, voice_policy)
         path = out_dir / f"{slug}.{game}.mml.txt"
         path.write_text(mml.text_file(result, meta), encoding="utf-8")
         files[f"mml-{game}"] = str(path)
         summary[game] = {"scores": [{k: s[k] for k in ("track", "part", "of", "bars", "instrument", "chars", "notes", "nodes", "fits",
                                                        "range")}
                                     for s in result["scores"]], "warnings": result["warnings"], "about": result["about"],
-                         "quantized": result["quantized"], "repairs": len(result["repairs"])}
+                         "quantized": result["quantized"], "repairs": len(result["repairs"]), "together": result["together"],
+                         "merged": result["merged"]}
         if compare:
             game_path = compare.with_name(f"{compare.stem}.{game}.game.json")
             game_path.write_text(json.dumps(mml.game_spec(result, specs.load(compare), meta), indent=2, ensure_ascii=False) + "\n",
@@ -687,6 +689,15 @@ def _write_mml(meta, games, dynamics, out_dir, slug, files, compare=None, instru
             files[f"mml-{game}-spec"] = str(game_path)
             summary[game]["compare"] = f"render {game_path.name} to hear the MML as the game plays it (the song's own WAV keeps the original timing)"
     return summary
+
+
+def _mabinogi_options(parser, prefix):
+    parser.add_argument(prefix + "limits", metavar="NAME|A,B,C", help="Mabinogi characters per line: rank1 (default: 1200,800,500), "
+                        "song-off (1600,1200,900: the song part left out of the score) or three numbers for another composition rank")
+    parser.add_argument(prefix + "drums", choices=mml.DRUM_FORMS, default="n", help="Mabinogi drums: n codes (default) or note names "
+                        "(the same keys in fewer characters, often one score instead of two; not checked in the game)")
+    parser.add_argument(prefix + "voices", choices=mml.VOICE_POLICIES, default="fit", help="Mabinogi chords: fit (default) merges voices "
+                        "when that takes fewer scores and at most 1%% of the notes are left out (reported); all keeps every note")
 
 
 def cmd_mml(args):
@@ -698,7 +709,7 @@ def cmd_mml(args):
     out_dir.mkdir(parents=True, exist_ok=True)
     files = {}
     summary = _write_mml(meta, args.game, args.dynamics, out_dir, slug, files, spec_path if args.compare else None, args.instrument,
-                         args.range)
+                         args.range, args.limits, args.drums, args.voices)
     _print({"ok": True, "files": files, "mml": summary})
     return 0
 
@@ -757,6 +768,7 @@ def main(argv=None):
     p.add_argument("--mml-instrument", action="append", metavar="TRACK=NAME", help="game instrument for a track (its range is checked)")
     p.add_argument("--mml-range", choices=mml.RANGE_POLICIES, default="warn",
                    help="notes outside the game instrument's range: warn (default) or octave (move them by octaves, listed in repairs)")
+    _mabinogi_options(p, "--mml-")
     p = sub.add_parser("midi", help="read a MIDI file: tempo, meter, key, tracks, chords per bar; --spec writes an editable spec")
     p.add_argument("file")
     p.add_argument("--spec", help="also write the MIDI file as a spec to this path")
@@ -793,6 +805,7 @@ def main(argv=None):
                    "(e.g. bass=첼로); its range is checked")
     p.add_argument("--range", choices=mml.RANGE_POLICIES, default="warn",
                    help="notes outside the game instrument's range: warn (default) or octave (move them by octaves, listed in repairs)")
+    _mabinogi_options(p, "--")
     p = sub.add_parser("plugins", help="installed VST3 instruments and effects (Windows x64 only); --info NAME lists a plugin's parameters")
     p.add_argument("--info", metavar="NAME", help="load this plugin (name or class ID): parameter keys, values 0-1, latency, state")
     p.add_argument("--preset", help="with --info: read this .vstpreset into the state (for 'state' in the spec)")

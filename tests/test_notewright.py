@@ -1050,7 +1050,7 @@ class Mml(unittest.TestCase):
                     data["instruments"][alias] = "synth:pad"
             _, meta = spec.compile(data)
             for game in mml.GAMES:
-                result = mml.score(meta, game, "full")
+                result = mml.score(meta, game, "full", voice_policy="all")
                 self.assertTrue(all(s["fits"] for s in result["scores"]), (name, game))
                 for s in result["scores"]:
                     self.assertRegex(s["mml"], r"^MML@[^,;]*(,[^,;]*){0,2};$")
@@ -1069,9 +1069,9 @@ class Mml(unittest.TestCase):
                         self.assertFalse(re.search(r"[a-gA-G]", re.sub(r"MML@", "", scores[0]["mml"])))   # no note letters on drums
                         continue
                     layered = mml.voices(t["notes"], mml._grid(t["notes"], mml.GAMES[game]["triplets"]))
-                    want = sorted((v, round(a / 48, 4), round((e - a) / 48, 4), k) for v, voice in enumerate(layered) for a, e, k, _ in voice)
-                    got = sorted((v, round(b + x["start"], 4), round(d, 4), k)
-                                 for x in scores for v, part in enumerate(mml.parse(x["mml"], game)) for b, d, k, _ in part)
+                    want = sorted((round(a / 48, 4), round((e - a) / 48, 4), k) for voice in layered for a, e, k, _ in voice)
+                    got = sorted((round(b + x["start"], 4), round(d, 4), k)
+                                 for x in scores for part in mml.parse(x["mml"], game) for b, d, k, _ in part)
                     self.assertEqual(want, got, (name, game, t["name"]))
 
     def test_limits_split_into_parts_and_voices(self):
@@ -1085,14 +1085,92 @@ class Mml(unittest.TestCase):
             mml.GAMES["mabinogi"] = old
         drums = [s for s in result["scores"] if s["track"] == "drums"]
         self.assertGreater(len(drums), 1)
-        self.assertTrue(all(s["fits"] for s in drums))
-        self.assertEqual([s["bars"][0] for s in drums][0], 1)
+        self.assertTrue(all(c <= limit for s in drums for c, limit in zip(s["chars"], (200, 150, 100))))
+        old = mml.GAMES["lostark"]
+        try:                                                        # Lost Ark: consecutive parts, each from its own bar
+            mml.GAMES["lostark"] = dict(old, total=450)
+            drums = [s for s in mml.score(meta, "lostark")["scores"] if s["track"] == "drums"]
+        finally:
+            mml.GAMES["lostark"] = old
+        self.assertGreater(len(drums), 1)
+        self.assertEqual(drums[0]["bars"][0], 1)
         self.assertTrue(all(a["bars"][1] + 1 == b["bars"][0] for a, b in zip(drums, drums[1:])))
         chords = tiny_spec(tracks={"lead": {"instrument": "lead"}, "drums": {"instrument": "drums"}},
                            patterns={"beat": {"drums": {"kick": "x..."}}, "tune": {"notes": "0 4 C4,E4,G4,B4,D5"}})
         result = mml.score(spec.compile(chords)[1], "lostark")
         self.assertEqual([s["track"] for s in result["scores"] if s["track"].startswith("lead")], ["lead 1", "lead 2"])
         self.assertTrue(any("need 2 scores" in w for w in result["warnings"]))
+
+    @staticmethod
+    def song(tracks, bars=16, tempo=()):
+        return {"title": "t", "bpm": 120, "meter": 4, "loop": bars * 4, "barStarts": list(range(0, bars * 4 + 1, 4)), "tempo": list(tempo),
+                "tracks": [{"name": name, "instrument": name, "tags": [], "drums": name == "drums", "notes": notes}
+                           for name, notes in tracks.items()]}
+
+    def test_mabinogi_scores_start_together(self):
+        # An ensemble starts every scroll at once: read from bar 1, all scores of a track together hold its notes where they belong.
+        from notewright import mml
+        melody = [[i / 2, .5, 60 + (i * 7) % 24, .8] for i in range(256)]
+        kit = [[i / 2, .25, 42, .8] for i in range(256)] + [[i, .25, 36 if i % 2 == 0 else 38, .8] for i in range(128)]
+        meta = self.song({"lead": melody, "drums": kit}, 32, [{"Beat": 40, "Bpm": 90, "RampBeats": 0}])
+        for form in mml.DRUM_FORMS:
+            result = mml.score(meta, "mabinogi", limits="200,150,100", drum_form=form)
+            self.assertTrue(result["together"])
+            for name, notes in (("lead", melody), ("drums", kit)):
+                scores = [s for s in result["scores"] if s["track"] == name]
+                self.assertGreater(len(scores), 1)
+                self.assertTrue(all(s["start"] == 0 and s["fits"] for s in scores))
+                self.assertTrue(all(c <= limit for s in scores for c, limit in zip(s["chars"], (200, 150, 100))))
+                got = sorted((b, k) for s in scores for v in mml.parse(s["mml"], "mabinogi") for b, _, k, _ in v)
+                codes = mml.DRUM_N["mabinogi"]
+                want = sorted((b, codes[mml.GM_DRUMS[k]] + 12 if name == "drums" else k) for b, _, k, _ in notes)
+                self.assertEqual(got, want, (name, form))
+                for s in scores:                                    # every line that plays past the tempo change carries it
+                    tempo = mml.read(s["mml"])["tempo"]
+                    for i, voice in enumerate(mml.parse(s["mml"])):
+                        if voice[-1][0] >= 40:
+                            self.assertEqual([(b, bpm) for line, b, bpm in tempo if line == i], [(0, 120), (40, 90)])
+            drums = "".join(s["mml"][4:] for s in result["scores"] if s["drums"])
+            self.assertEqual("n" in drums, form == "n")
+        self.assertIn("start them all together", mml.text_file(result, meta))
+
+    def test_mabinogi_limits_and_merged_voices(self):
+        from notewright import mml
+        tune = self.song({"keys": [[i * 2, 2, 60 + i % 5, .8] for i in range(16)] + [[8, 2, k, .8] for k in (40, 43, 47)]}, 8)
+        every = mml.score(tune, "mabinogi", voice_policy="all")
+        self.assertEqual((len(every["scores"]), every["merged"]), (2, []))
+        fit = mml.score(tune, "mabinogi")                             # one chord of four does not cost a second player
+        self.assertEqual(len(fit["scores"]), 1)
+        self.assertEqual((fit["merged"][0]["track"], fit["merged"][0]["dropped"]), ("keys", 1))
+        self.assertTrue(any("1 notes, the lowest" in w for w in fit["warnings"]), fit["warnings"])
+        keys = {k for v in mml.parse(fit["scores"][0]["mml"]) for _, _, k, _ in v}
+        self.assertNotIn(40, keys)
+        self.assertIn(43, keys)
+        long = self.song({"lead": [[i / 4, .25, 60 + (i * 11) % 24, .8] for i in range(1000)]}, 63)
+        sizes = [sum(len(s["chars"]) for s in mml.score(long, "mabinogi", limits=x)["scores"]) for x in ("rank1", "song-off")]
+        self.assertGreater(sizes[0], sizes[1])
+        self.assertIn("1600", mml.score(long, "mabinogi", limits="song-off")["about"])
+        self.assertTrue(any("do not apply" in w for w in mml.score(tune, "lostark", limits="song-off")["warnings"]))
+        for bad in ("rank99", "1,2", "100,200,300"):
+            with self.assertRaises(mml.MmlError):
+                mml.score(tune, "mabinogi", limits=bad)
+
+    def test_mabinogi_lengths(self):
+        from notewright import mml
+        # n codes have no length of their own: after a dotted default no other rest can be written, so this hit (7/16 beat: 16. + 64)
+        # plays a shorter length. It once counted as unwritable and the packer never finished.
+        result = mml.score(self.song({"drums": [[0, .25, 36, .8], [.4375, .25, 36, .8], [1, .25, 36, .8]]}, 1), "mabinogi")
+        self.assertEqual([b for v in mml.parse(result["scores"][0]["mml"]) for b, *_ in v], [0, .4375, 1])
+        # A long rest takes the longest length as the default once, and the notes after it their own.
+        late = mml.score(self.song({"lead": [[40 * 4 + 1, 1, 72, 8 / 15]]}, 42), "mabinogi", "full")["scores"][0]
+        self.assertRegex(late["mml"], r"l1\.r{20,}")
+        self.assertEqual(mml.parse(late["mml"])[0][0][:3], [161, 1, 72])
+        for denominators in (mml.ALL_DENOMINATORS, mml.BINARY_DENOMINATORS):
+            table, value = mml._Lengths.of(denominators), {t: v for v, t in mml._length_table(denominators)}
+            for ticks in range(3, 2400, 3):
+                for split in table.splits(ticks):
+                    self.assertEqual(sum(value[t] for t in split), ticks)
+                self.assertEqual(sum(value[t] for piece in table.rests(ticks) for t in piece[0]), ticks)
 
     def test_lostark_keeps_binary_lengths_only(self):
         # Lost Ark drops notes and rests with lengths 3, 6, 12, 24 and 48 (seen in a score entered in the game and copied back).
@@ -1175,6 +1253,7 @@ class Mml(unittest.TestCase):
     def test_cli_writes_files(self):
         from notewright import cli, mml
         import io
+        import re
         import contextlib
         folder = Path(tempfile.mkdtemp())
         (folder / "s.json").write_text(json.dumps(tiny_spec()))
@@ -1197,6 +1276,15 @@ class Mml(unittest.TestCase):
             cli.main(["render", str(folder / "s.json"), "--out", str(folder / "out2"), "--score-only", "--mml", "all"])
         files = json.loads(buffer.getvalue())["files"]
         self.assertEqual({k for k in files if k.startswith("mml-")}, {"mml-mabinogi", "mml-mabinogi-mobile", "mml-lostark"})
+        buffer = io.StringIO()
+        with contextlib.redirect_stdout(buffer):
+            self.assertEqual(cli.main(["mml", str(folder / "s.json"), "--game", "mabinogi", "--out", str(folder / "out"), "--limits", "song-off",
+                                       "--drums", "names", "--voices", "all"]), 0)
+        result = json.loads(buffer.getvalue())
+        self.assertTrue(result["mml"]["mabinogi"]["together"])
+        self.assertIn("1600", result["mml"]["mabinogi"]["about"])
+        drums = re.search(r"## drums.*\n(MML@.*)", Path(result["files"]["mml-mabinogi"]).read_text(encoding="utf-8")).group(1)
+        self.assertNotIn("n", drums)
 
 
 class Manifest(unittest.TestCase):
