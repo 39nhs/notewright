@@ -28,6 +28,8 @@ DOUBLED = 12             # a bass octave this much (dB) quieter than the note un
 MASKED = 4               # dB that any cell of the pitch rises by: from here on a stroke cannot be seen
 TRUST = 0.8         # notes are added from the belief at which this share of the places is transcribed (the rest are the candidates)
 GONE = 0.01         # a transcribed note may only go when the model believes in it less than this, and a measurement says why
+TAIL = 10, 0.1      # dB a pitch has fallen since the note before it started, and the belief up to which that counts: what is written there
+                    # without a new stroke is that note ringing out (on known scores: 16 of 57 such notes found, none of 761 repeated notes taken)
 
 
 # -- measuring the whole song at once
@@ -137,9 +139,13 @@ class Draft:
         self.D = [S.q(n) for n in S.drums]
         self.log, self.doubt = [], []
         first = min([n['c'] for n in self.Q + self.D] or [0])
+        if first < -S.cpb:                               # a written MIDI holds one bar in front of bar 1, no more
+            gone = sum(n['c'] < -S.cpb for n in self.Q + self.D)
+            self.log.append('%d events more than a bar before bar 1 dropped: they start before the recording does (is `shift` right?)' % gone)
+            self.Q, self.D = [n for n in self.Q if n['c'] >= -S.cpb], [n for n in self.D if n['c'] >= -S.cpb]
         self.Q, self.early = [n for n in self.Q if n['c'] >= 0], [n for n in self.Q if n['c'] < 0]
         self.D, self.early_drums = [n for n in self.D if n['c'] >= 0], [n for n in self.D if n['c'] < 0]
-        if first < 0:
+        if self.early or self.early_drums:
             self.log.append('pickup: %d events before bar 1 left as they are' % (len(self.early) + len(self.early_drums)))
         self.bars = max(1, min(S.nbars, max([n['c'] for n in self.Q + self.D] or [0]) // S.cpb + 1))
         self.cells = self.bars * S.cpb
@@ -207,7 +213,7 @@ class Draft:
         if len(Q) < NOTES_NEEDED:
             self.log.append('notes: only %d transcribed, too few to learn from - left as they are' % len(Q))
             return [dict(n) for n in Q]
-        lo, hi = max(21, min(n['p'] for n in Q) - 12), min(108, max(n['p'] for n in Q) + 12)
+        lo, hi = max(21, min(n['p'] for n in Q) - 12), min(108, max(n['p'] for n in Q) + 12)      # notes outside A0..C8 are kept unjudged
         L = grid_levels(S, self.cells, lo, hi)
         on, pre, late = L['on'], L['pre'], L['late']
         near = np.stack([_shift(on, k, -80.0) for k in (-5, -4, -3, -2, 2, 3, 4, 5)])
@@ -218,10 +224,12 @@ class Draft:
         level = on - loud
         Y = np.zeros(on.shape, np.float32)
         held = np.zeros(on.shape, bool)
+        since = np.full(on.shape, -1, np.int32)           # the cell in which the note that sounds here starts
         for n in Q:
-            if n['p'] <= hi:
+            if lo <= n['p'] <= hi:
                 Y[n['p'] - lo, n['c']] = 1
                 held[n['p'] - lo, n['c'] + 1:n['c'] + n['d']] = True
+                since[n['p'] - lo, n['c']:n['c'] + n['d']] = n['c']
         around = Y.copy()
         around[:, 1:] = np.maximum(around[:, 1:], Y[:, :-1])
         around[:, :-1] = np.maximum(around[:, :-1], Y[:, 1:])
@@ -283,7 +291,7 @@ class Draft:
         self.m = dict(P=P, lo=lo, around=around, top=top, over=over, prom=np.maximum(prom, prom_late), rise=on - pre, sup=sup, down=down)
         out = []
         for n in Q:
-            if n['p'] > hi:
+            if not lo <= n['p'] <= hi:
                 out.append(dict(n))
                 continue
             i, c = n['p'] - lo, n['c']
@@ -298,6 +306,13 @@ class Draft:
                     why = 'no louder than the overtone of the note under it'
                 elif over_beside >= 6:
                     why = 'the semitone beside it is %.0f dB louder' % over_beside
+            if why is None and c > 0 and 0 <= since[i, c - 1] < c and rise[i, span].max() < 3:
+                # written where the same pitch was already sounding, and nothing strikes: a ringing note written twice.
+                # The cell before belongs to the note before when that one starts there; otherwise a belief there may be this note's.
+                a = since[i, c - 1]
+                fell = on[i, a:a + 2].max() - max(on[i, c], late[i, c])
+                if fell >= TAIL[0] and P[i, (c if a >= c - 2 else c - 1):c + 2].max() < TAIL[1] / strict:
+                    why = 'the %s before it ringing out: no new stroke, %.0f dB under where that one starts' % (ear.nn(n['p']), fell)
             if why is None and belief < 0.2 and over[i, c:c + 2].max() < 3:
                 why = 'an overtone: %.0f dB against what the note under it gives anyway' % over[i, c]
             under_it = i - 12
