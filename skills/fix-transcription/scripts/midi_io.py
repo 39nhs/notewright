@@ -103,6 +103,8 @@ def load(path):
 
 
 def _enc(v):
+    if v < 0:
+        raise ValueError('a MIDI delta time cannot be negative (%d): an event before time 0' % v)
     out = [v & 0x7F]
     v >>= 7
     while v:
