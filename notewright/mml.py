@@ -466,7 +466,9 @@ class _Lengths:
                     found.append(tuple(taken))
                 for index in range(first, len(self.tokens) if left else 0):
                     value, token = self.tokens[index]
-                    if len(found) < 6 and value <= left and self.fewest[left - value] == self.fewest[left] - 1:
+                    if len(found) >= 6 or value * self.fewest[left] < left:
+                        break                                       # tokens from here on are too short to fill `left` in that many
+                    if value <= left and self.fewest[left - value] == self.fewest[left] - 1:
                         walk(left - value, index, taken + [token])
 
             if left > 0 and self.fewest[left] is not None:
@@ -480,11 +482,22 @@ class _Lengths:
             raise MmlError(f"cannot write {ticks} ticks with lengths {', '.join(self.states)}")
         return splits
 
+    def rests(self, ticks):
+        """The splits of a rest, piece by piece: a run of the longest token on its own (so it can take that length as the default:
+        "l1.rrr"), then what is left."""
+        longest, token = self.tokens[0]
+        run, left = divmod(ticks, longest)
+        if run < 2 or left and not self.splits(left):
+            return [self.written(ticks)]
+        return [[(token,) * run]] + ([self.splits(left)] if left else [])
+
     def hits(self, span, floor):
         """[(hit token, rest tokens)] for a drum hit with `span` ticks to itself: it sounds for a token of at least `floor` ticks
-        (or the longest one the span holds) and the rest of the span is silence; longest hit first."""
+        (or the longest one the span holds) and the rest of the span is silence; longest hit first. At least one of them fills the
+        span or is undotted: an n code plays the default length, and after a dotted one no other rest can be written."""
         if (span, floor) not in self._hits:
-            low = max((value for value, _ in self.tokens if value <= min(span, floor)), default=_FAR)
+            low = max((value for value, token in self.tokens if value <= min(span, floor) and
+                       (value == span or not token.endswith(".") and self.splits(span - value))), default=_FAR)
             self._hits[(span, floor)] = [(token, self.splits(span - value)[0] if span > value else ())
                                          for value, token in self.tokens if low <= value <= span and (span == value or self.splits(span - value))]
         if not self._hits[(span, floor)]:
@@ -530,18 +543,22 @@ class _Draft:
             tables.append(lengths.table(choices))
             return len(tables) - 1
 
+        def rest(ticks):
+            for splits in lengths.rests(ticks):
+                self.items.append(("r", group(tuple((None, (), split) for split in splits))))
+
         def rest_to(tick):
             nonlocal cursor, change, fixed
             while change < len(tempo) and tempo[change][0] <= tick:
                 at, bpm = tempo[change]
                 change += 1
                 if at > cursor:
-                    self.items.append(("r", group(tuple((None, (), split) for split in lengths.written(at - cursor)))))
+                    rest(at - cursor)
                     cursor = at
                 self.items.append(("t", bpm))
                 fixed += len(f"t{bpm}")
             if tick > cursor:
-                self.items.append(("r", group(tuple((None, (), split) for split in lengths.written(tick - cursor)))))
+                rest(tick - cursor)
                 cursor = tick
 
         for start, end, key, level in events:
@@ -690,6 +707,8 @@ def _together(parts, limits, draft):
     it, else a new score."""
     width = len(limits)
     whole = [draft(part).chars[-1] for part in parts]
+    if max(whole) >= _FAR:
+        raise MmlError("internal error: a voice has a length that cannot be written")
     if all(chars <= limits[index % width] for index, chars in enumerate(whole)):
         return [parts[index:index + width] for index in range(0, len(parts), width)], sum(whole)
     lines = []
@@ -748,8 +767,11 @@ def _ensemble(notes, grid, drums, rules, tempo, end, dynamics, letters, merge, d
     def draft(events):
         return _Draft(events, tempo, lengths, drums, letters, rules["sharp"], floors)
 
-    def layer(limit=None):
-        layered, shortened, dropped = (_kit_voices(notes, grid, end, drum_map), 0, 0) if drums else _layer(notes, grid, False, limit)
+    def layer(limit=None, stacked=False):
+        if drums and not stacked:
+            layered, shortened, dropped = _kit_voices(notes, grid, end, drum_map), 0, 0
+        else:
+            layered, shortened, dropped = _layer(notes, grid, drums, limit)
         parts = [_levels([(s, min(e, end), k, v) for s, e, k, v in voice if s < end], dynamics, drums) for voice in layered]
         return [part for part in parts if part], shortened, dropped
 
@@ -757,6 +779,14 @@ def _ensemble(notes, grid, drums, rules, tempo, end, dynamics, letters, merge, d
     if not parts:
         return [], [], None
     scores, chars = _together(parts, limits, draft)
+    if drums:                                   # hits stacked like a chord (highest first) now and then take fewer scores
+        hits = {(int(round(beat * TICKS / grid)), key): [beat, duration, key, velocity]
+                for beat, duration, key, velocity in sorted(notes, key=lambda n: n[3])}
+        notes = list(hits.values())             # two hits on the same sound at once are one hit, the louder
+        other = layer(stacked=True)[0]
+        packed, size = _together(other, limits, draft)
+        if (len(packed), size) < (len(scores), chars):
+            parts, scores, chars = other, packed, size
     merged, need = None, max(1, -(-chars // int(sum(limits) * .97)))
     if merge and not drums and len(parts) > len(limits) and len(scores) > need:
         count = sum(map(len, parts))
