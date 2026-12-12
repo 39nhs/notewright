@@ -16,7 +16,7 @@ sys.path.insert(0, str(PLUGIN))
 HOME = tempfile.mkdtemp(prefix="notewright-test-home-")
 os.environ["NOTEWRIGHT_HOME"] = HOME
 
-from notewright import catalog, midi, musicxml, sfz, spec, wavinfo  # noqa: E402
+from notewright import additive, catalog, midi, musicxml, sfz, spec, wavinfo  # noqa: E402
 from notewright.notes import name, note_number, number  # noqa: E402
 
 
@@ -99,6 +99,57 @@ class Catalog(unittest.TestCase):
         self.assertEqual(catalog.find("rhodes")[0]["id"], "local:mylib/rhodes")
         resolved = catalog.resolve("local:mylib/rhodes")
         self.assertEqual(len(catalog.choose_regions(resolved)), 3)
+
+
+class Voices(unittest.TestCase):
+    """additive.py: instruments defined by numbers (synth:score-* and `instruments synth`)"""
+    SOFT = {"partials": [[1, 1, .3], [2, .4, .1]], "seconds": .4, "range": [60, 66], "every": 3}
+
+    def test_a_voice_sounds_at_its_pitch_fades_and_repeats_exactly(self):
+        a = additive.render(self.SOFT, 440)
+        self.assertEqual(a, additive.render(self.SOFT, 440))
+
+        def level(samples, freq):
+            re_ = sum(x * math.cos(2 * math.pi * freq * i / additive.RATE) for i, x in enumerate(samples))
+            im = sum(x * math.sin(2 * math.pi * freq * i / additive.RATE) for i, x in enumerate(samples))
+            return math.hypot(re_, im) / len(samples)
+        head, tail = a[:4410], a[11025:15435]
+        self.assertGreater(level(head, 440), 10 * level(head, 500))
+        self.assertGreater(level(head, 880), 5 * level(head, 1000))
+        self.assertGreater(level(head, 440), 1.5 * level(tail, 440))
+
+    def test_mistakes_are_named(self):
+        for voice, words in (({}, "partials"), ({"partials": [[1]]}, "partials"), ({"partials": [[1, 1]], "attak": 1}, "attak"),
+                             ({"partials": [[1, "loud"]]}, "partials"), ({"partials": [[1, 1]], "range": [70, 60]}, "range")):
+            with self.assertRaisesRegex(additive.VoiceError, words):
+                additive.check(voice)
+
+    def test_every_score_voice_is_valid_and_covers_its_range(self):
+        for name, voice in additive.SCORE.items():
+            additive.check(voice)
+            entry = catalog.get("synth:" + name)
+            self.assertEqual(entry["kind"], "drums" if name == "score-kit" else "melodic")
+            if "keys" not in voice:
+                spans = sorted((r["lo"], r["hi"]) for r in entry["regions"])
+                self.assertTrue(all(b[0] == a[1] + 1 for a, b in zip(spans, spans[1:])), name)
+        self.assertEqual({r["key"] for r in catalog.get("synth:score-kit")["regions"]}, {36, 37, 38, 39, 41, 42, 45, 46, 48, 49, 51})
+
+    def test_synth_registers_a_voice_and_a_change_gets_new_files(self):
+        path = Path(tempfile.mkdtemp()) / "soft.json"
+        path.write_text(json.dumps(self.SOFT), encoding="utf-8")
+        first = catalog.add_voice("soft-key", path)
+        self.assertEqual((first["id"], first["license"]), ("local:soft-key", "generated (CC0)"))
+        self.assertTrue(all(Path(r["sample"]).exists() for r in first["regions"]))
+        path.write_text(json.dumps(dict(self.SOFT, attack=.05)), encoding="utf-8")
+        second = catalog.add_voice("soft-key", path)
+        self.assertNotEqual(Path(first["regions"][0]["sample"]).parent, Path(second["regions"][0]["sample"]).parent)
+        self.assertTrue(Path(first["regions"][0]["sample"]).exists())
+        song = spec.compile(tiny_spec(instruments={"lead": "local:soft-key", "drums": "synth:score-kit"}), auto_fetch=False)[0]
+        self.assertTrue(song["parts"])
+        path.write_text('{"partials": 3}', encoding="utf-8")
+        with self.assertRaisesRegex(catalog.CatalogError, "partials"):
+            catalog.add_voice("soft-key", path)
+        catalog.remove("local:soft-key")
 
 
 class Spec(unittest.TestCase):

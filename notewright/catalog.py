@@ -18,7 +18,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-from . import paths, sfz, synthkit, wavinfo
+from . import additive, paths, sfz, synthkit, wavinfo
 from .notes import DRUMS, NOTE_RE, note_number
 
 VELOCITY_WORDS = {"ppp": 16, "pp": 33, "p": 49, "mp": 64, "mf": 80, "f": 96, "ff": 112, "fff": 127}
@@ -683,6 +683,29 @@ def add_file(instrument_id, sample, root=60, tags=()):
              "regions": [{"sample": str(sample), "lo": 0, "hi": 127, "key": int(root), "lovel": 0, "hivel": 127, "volume": 0, "seq": 1}]}
     catalog = load()
     catalog["instruments"][entry["id"]] = entry
+    save(catalog)
+    return entry
+
+
+def add_voice(instrument_id, path):
+    """Registers an instrument synthesized from a voice definition (JSON file, see additive.py); no recording is involved."""
+    try:
+        voice = json.loads(Path(path).expanduser().read_text(encoding="utf-8-sig"))
+        additive.check(voice)
+    except (OSError, ValueError) as error:
+        raise CatalogError(f"{path}: {error}")
+    full = instrument_id if ":" in instrument_id else "local:" + instrument_id
+    if not full.startswith("local:"):
+        raise CatalogError(f"'{instrument_id}': your own voices are local: instruments (e.g. local:my-bell)")
+    catalog = load()
+    # A changed voice goes to a new folder: songs rendered with the old one keep their files until they compile again.
+    text = json.dumps(voice, sort_keys=True).encode("utf-8")
+    folder = paths.home() / "libraries" / "voices" / f"{_slug(full[6:])}-{hashlib.sha256(text).hexdigest()[:8]}"
+    entry = synthkit.add_voice(full, voice, folder)
+    for region in entry["regions"]:
+        region.update(volume=0, seq=1)
+    entry["tags"] = entry["tags"] + _words(full[6:])
+    catalog["instruments"][full] = entry
     save(catalog)
     return entry
 

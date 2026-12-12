@@ -10,6 +10,7 @@ All commands: `python3 "${CLAUDE_PLUGIN_ROOT}/notewright.py" instruments <action
 | `fetch` | `fetch vsco2:harp vsco2:timpani [--velocity 64] [--all-layers]` | downloads now (specs also download on first use) |
 | `scan` | `scan "D:/Samples/MyPiano" --name mypiano` | registers instruments found in a folder on this computer |
 | `add` | `add local:boom D:/one-shots/boom.wav --root C2` | registers one WAV played chromatically from `root` |
+| `synth` | `synth my-key key.json` | makes an instrument from a voice written as numbers (below): no recording needed |
 | `remove` | `remove local:mypiano/rhodes` | forgets a scanned/added/downloaded instrument (files stay) |
 
 ## Sources
@@ -18,6 +19,12 @@ All commands: `python3 "${CLAUDE_PLUGIN_ROOT}/notewright.py" instruments <action
 `square-lead`, `pad` (detuned saws, soft), `epiano` (FM), `organ`, `bell` (FM), `pluck` (Karplus-Strong, guitar/harp-like),
 `piano-synth`, and `drum-kit` on General MIDI keys (kick 36, rim 37, snare 38, clap 39, toms 41/45/47/50, closed hat 42,
 pedal hat 44, open hat 46, crash 49, ride 51). Good for electronic, lo-fi, game and chiptune-adjacent styles.
+
+**Score voices** (`synth:score-*`, generated on first use, CC0): a matched set for hearing a score back, levels already balanced
+against each other — `score-lead` (driven, vibrato), `score-guitar` (driven fifth-friendly guitar), `score-piano`, `score-bass`,
+`score-bells`, `score-pad`, `score-blip` (short digital blip), `score-drop` (a falling effect) and `score-kit` (kick 36, rim 37, snare 38,
+clap 39, toms 41/45/48, hats 42/46, crash 49, ride 51). Sketch sounds: for a finished song prefer recorded instruments or the engine's
+synth.
 
 **The engine's own synth** (playback V3, no samples): `{"synthPreset": "<name>"}` in `instruments` — `Saw lead`, `Square lead`,
 `Pluck`, `Warm pad`, `Sub bass`, `Acid bass`, `Brass`, `Bell keys`, `Noise sweep`, `Jazz organ`, `Jazz organ perc`, `Rock organ`,
@@ -85,6 +92,34 @@ anywhere**. Ways around it:
    `<Name>_<Note>.wav` — and `scan` the folder; or
 2. Convert the patch to SFZ + WAV with a sampler or converter that exports SFZ, then `scan` it; or
 3. Use the MIDI export and play it through the plugin in a DAW.
+
+## Voices defined by numbers
+
+`instruments synth <id> <voice.json>` renders an instrument from a list of partials and an envelope and registers it as `local:<id>`.
+Use it when the user describes a sound nobody has a sample of, or wants an instrument free of any recording's license. Changing the JSON
+and running it again makes new files; songs rendered before keep theirs.
+
+```json
+{"description": "soft key", "tags": ["keys", "soft"],
+ "partials": [[1, 1, 0.9], [2, 0.35, 0.5], [3, 0.12, 0.25], [4.1, 0.05, 0.08]],
+ "unison": [[0.9985, 1], [1.0015, 1]], "attack": 0.004, "decay": {"tau": 0.8, "fast": 0.08, "fastShare": 0.3, "highs": 900},
+ "seconds": 3, "release": 0.4, "range": [36, 96], "every": 3}
+```
+
+| Field | Meaning (times in seconds; a tau is the time to fall to 1/e) |
+|---|---|
+| `partials` | rows `[ratio to the note, level, tau]`; without a tau the partial does not fade by itself. Ratios off the whole numbers sound like bells or bars |
+| `harmonics` | `{"count": 12, "rolloff": 0.9, "even": 0.7}`: partials 1..count at 1/h^rolloff; a low `even` sounds hollow |
+| `stiffness` | string inharmonicity, 0.00003 for a piano |
+| `unison` | detuned copies `[ratio, level]` |
+| `drive` | saturation before the envelope: 1 warm, 5 a distorted guitar |
+| `attack`, `decay`, `shape` | rise; `tau` with an optional `fast` part (`fastShare` of the level) and `highs` (high notes fade faster); or a drawn envelope `[[second, level], ...]` |
+| `vibrato`, `sweep`, `glide` | `{"hz", "depth", "delay"}`; pitch falling onto the note `[[cycles, tau], ...]` (drum heads); drawn pitch `[[second, ratio], ...]` |
+| `noise` | `[{"highpass": 1300, "level": 0.25, "tau": 0.05}, ...]` |
+| `seconds`, `release`, `range`, `every` | length, release, lowest and highest key, semitones between rendered keys |
+| `keys` | a drum kit instead: `{"36": {"name": "kick", "pitch": 56, ...}, ...}`, one voice per General MIDI key with a fixed `pitch` in Hz and its own `level` |
+
+A mistake in the JSON is answered with the field and what it should be. Keep peaks apart by `level`: the pieces of a kit share one scale.
 
 ## Shouts (vocal ad-libs)
 

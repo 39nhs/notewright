@@ -48,6 +48,7 @@ Claude가 **com.graze.music 엔진(재생 V3)** 으로 곡을 작곡·편곡·�
 5. **채보 보정(`fix-transcription` 스킬)**: 악보 AI가 녹음을 받아 적은 MIDI를 그 녹음과 대조해 고칩니다 — 녹음을 마디·칸(16분) 격자 위에서
    음높이 하나씩 재서 빠진 음·없는 음·옥타브가 틀린 음·토막 난 긴 음을 찾고, 템포·첫 박·못갖춘마디·스윙을 바로잡고, 10초마다 바뀌는
    악기 이름표를 역할(가락·화음·베이스·드럼)별 트랙으로 정리합니다. 넣은 음은 세기로 출처를 남기고(100 채보 · 78 측정 · 64 추론),
+   먼저 `ear.py draft`가 그 곡의 채보 자체로 기준을 맞춰(곡마다 정한 값 없음) 잘린 음·배음·빠진 음을 자동으로 1차 보정하고, 나머지를 사람이나 Claude가 이어서 고칩니다.
    고친 곳과 확신이 낮은 곳을 적은 수정 내역을 함께 냅니다. 보조 스크립트(`skills/fix-transcription/scripts/ear.py`)는 numpy·scipy가 필요합니다
 6. **출력**: WAV(48 kHz 24-bit 기본) · 트랙별 스템 · MIDI · MusicXML 악보 · PDF 악보(MuseScore 설치 시) · Unity `SongJsonBuilder` 폴더 ·
    **게임 연주용 MML**(마비노기 PC·모바일, 로스트아크: 트랙마다 `MML@멜로디,화음1,화음2;`, 글자 수 제한에 맞춰 마디 단위로 나눔, 드럼은 n코드. 로스트아크는 게임이 지우는 3·6·12·24·48분 음가를 쓰지 않고 셋잇단을 64분 격자에 맞춤, `mml --compare`로 게임이 읽는 그대로의 비교용 스펙. 로스트아크 악기 음역 검사: 음역 밖 음은 마디와 함께 경고하고, 음역에 맞는 악기를 추천하며, `--range octave`로 옥타브 보정)
@@ -85,6 +86,7 @@ claude.ai 채팅·Cowork에서는 **Customize → Plugins**에서 마켓플레�
 python3 notewright.py setup                               # 환경 점검·수정 + 렌더러 빌드와 시험 렌더(첫 실행 시 C# 컴파일러 자동 다운로드), 결과 캐시
 python3 notewright.py instruments find warm pad           # 악기 검색
 python3 notewright.py instruments scan ~/Samples/MyPiano  # 내 악기 등록
+python3 notewright.py instruments synth soft-key voice.json  # 숫자(배음·감쇠·떨림)로 적은 악기를 합성해 등록
 python3 notewright.py new mysong.json --template bossa    # 템플릿(new만 치면 목록: pop, orchestral, mathrock, bossa, ambient, blues, folk68)
 python3 notewright.py check mysong.json                   # 컴파일 + 요약(렌더 없음)
 python3 notewright.py render mysong.json --stems --pdf --unity
@@ -114,8 +116,8 @@ python3 notewright.py listen take.wav --bars 9-12         # 9-12마디 확대: �
 |---|---|
 | `.claude-plugin/` | 플러그인 매니페스트, 마켓플레이스 |
 | `skills/compose-song/` | Claude 작업 절차 + 참조 문서 |
-| `skills/fix-transcription/` | 채보 보정 스킬: 절차 + 참조 문서(방법·함정·보고 꼴) + 보조 스크립트(`scripts/ear.py` 측정, `fix_template.py`, `midi_io.py`) |
-| `notewright.py`, `notewright/` | Python: 악기 카탈로그(`catalog`, `sfz`, `synthkit`), 스펙 컴파일러(`spec`), 내보내기(`midi`, `musicxml`, `export`), 듣기 해석(`listen`), 엔진 빌드/실행(`engine`), CLI |
+| `skills/fix-transcription/` | 채보 보정 스킬: 절차 + 참조 문서(방법·함정·보고 꼴) + 보조 스크립트(`scripts/ear.py` 측정, `draft.py` 자동 1차 보정, `fix_template.py`, `midi_io.py`) |
+| `notewright.py`, `notewright/` | Python: 악기 카탈로그(`catalog`, `sfz`, `synthkit`, `additive` 숫자로 정의한 합성 악기), 스펙 컴파일러(`spec`), 내보내기(`midi`, `musicxml`, `export`), 듣기 해석(`listen`), 엔진 빌드/실행(`engine`), CLI |
 | `engine/Runtime/` | 음악 엔진(C#, 재생 버전 V1·V2) — [재생 버전](engine/playback-versions.md) |
 | `engine/Renderer/` | 헤드리스 렌더러: [song.json](engine/song-json.md) → 엔진 → WAV + 리포트, WAV 분석(`tempo`, `listen`) |
 | `engine/Tests/` | 엔진 테스트(재생 지문 포함): `bash engine/run-tests.sh` (Mono), `NOTEWRIGHT_RUNTIME=dotnet bash engine/run-tests.sh` (.NET) |

@@ -12,12 +12,13 @@ You measure: one pitch at a time, straight from the waveform, on the song's own 
 or a repeat of the same passage supports.
 
 Work **one song at a time, bar by bar**. Do not run one script over a folder of songs: every rule that was right for one song
-was wrong for another (see [reference/pitfalls.md](reference/pitfalls.md)).
+was wrong for another (see [reference/pitfalls.md](reference/pitfalls.md)). `draft` is the one exception: it takes its thresholds from
+the song itself and leaves what it is not sure of - and it is the first pass, not the correction.
 
 ## Tools
 
 ```
-python3 "<skill>/scripts/ear.py" <song folder> [--mid FILE] <command> ...        # --help lists the commands
+python3 "<skill>/scripts/ear.py" <song folder> [--mid FILE] [--side] <command> ...        # --help lists the commands
 ```
 
 `<skill>` is this skill's folder (in the notewright plugin: `${CLAUDE_PLUGIN_ROOT}/skills/fix-transcription`); on Windows use
@@ -46,11 +47,18 @@ pitch and compare only within one song.
 | `sustain <bars> <pitches>` | level and rise per cell of one pitch: is a 16th-note run really one long note |
 | `ghost [--th dB]` | transcribed notes that are silent where they are written |
 | `low <bars>` | bass table: each low pitch per cell + kick flags + transcription (glides show as a diagonal) |
-| `kick <bars>` / `hi <bars>` / `bands <groups>` | drum rulers: kick, 7-14 kHz percussion, rise of every band averaged over bars of one form |
+| `kick <bars>` / `hi <bars>` / `bands <groups> [--fall]` | drum rulers: kick, 7-14 kHz percussion, rise (and fall) of every band averaged over bars of one form |
+| `draft [--mode careful\|normal\|bold]` | a first correction of the whole song: joins chopped notes, removes overtones and silent notes, adds what it is sure is missing; writes `draft_notes.json`, `draft.mid`, `draft_log.txt` with a reason for every change and a list of what it did not decide |
+| `diff <bar> <bars>` | what one bar has that bars with the same backing lack: takes a melody out of a thick mix |
+| `trace [--file F] [--midi M]` | every corrected note checked one to one against the transcription, and the MIDI against the notes |
+| `spec [--file F] [--voices lead=...,keys=...]` | the corrected notes as a notewright song spec, ready to `render` |
 | `check <render.wav> --t0 S` | bar-by-bar likeness of a render of your corrected notes and the original, whole / bass / top |
 | `cmp <bars> <pitches> --wav R --t0 S` | the same ruler on original and render side by side: what only one of them has |
 | `notes [track] <bars> [--drums]` | your corrected notes (`*` measured, `~` inferred) |
 | `view <bar> [n] [--over FIXED.mid --shift S]` | PNG of the spectrogram with notes drawn on it - evidence for the user, not a pitch reader |
+
+`--side` measures the difference of the stereo channels instead of the mix: panned and wide parts without the centred bass, kick and
+lead (`--side peaks 9-12`).
 
 `scripts/fix_template.py` is the skeleton of the per-song correction script (ghosts, bass, lead/chords, voting, kicks,
 MIDI + `fixed_notes.json` + `fix_log.txt`); `import ear` gives the same measurements as functions.
@@ -68,14 +76,17 @@ step is wrong if the grid is wrong.
    to `song.json`, then `dump` a bar you can check against `drums` and `hear`.
 3. **Map the song.** `form`: sections, repeats (likeness ≥ 0.95 = the same music), bars where a track has no notes although
    the level is the same as its neighbours.
-4. **Go through the song section by section**, in this order, measuring before changing:
+4. **Draft.** `draft`, then read `draft_log.txt`: the note counts, the removed notes, the pieces it says it cannot tell apart, the
+   bars where a layer may be missing. Render and `check` the transcription and the draft with the same instruments before you
+   build on it. Start `fix.py` from its notes (`ear.load_notes('draft_notes.json')`) or from the transcription (the template).
+5. **Go through the song section by section**, in this order, measuring before changing:
    bass (`low`, `fine`) → drums (`kick`, `hi`, `bands`; calibrate each ruler on bars where the transcription has drums) →
    melody (`peaks`, `hear`, octave checks with `level`) → accompaniment (`ghost`, `sustain`, voting among bars of the same
    part). Put each decision into the song's `fix.py`, not into the output files.
-5. **Render and compare.** Render the corrected notes with any synth (notewright: put them in a song spec and `render`; or a
-   MIDI player), then `check`. Timbre keeps likeness near 0.8; what matters is a bar far below its neighbours. For such a bar
+6. **Render and compare.** Render the corrected notes with any synth (notewright: `spec`, then `render --rate 44100`; or a
+   MIDI player), then `check`. Run `trace`: it must say `consistent`. Timbre keeps likeness near 0.8; what matters is a bar far below its neighbours. For such a bar
    run `cmp` and `low`/`peaks` - and first check whether the original simply has no low end there.
-6. **Report** ([reference/report.md](reference/report.md)): what was in the transcription, what was wrong, what you changed
+7. **Report** ([reference/report.md](reference/report.md)): what was in the transcription, what was wrong, what you changed
    and why, and a "low confidence" list. Draw before/after `view` pictures of the passages you changed most.
 
 ## Rules
@@ -103,8 +114,7 @@ step is wrong if the grid is wrong.
 - `notewright.py listen <wav>` gives a first tempo / meter / key / section estimate and its own score estimate
   (`.transcribed.json`, `.mid`). Use it as a second opinion on tempo and form, or as the transcription to correct when the user
   has none - the method is the same.
-- To hear the corrected notes, turn `fixed_notes.json` into a notewright song spec (one track per role; cell `c` starts at
-  beat `c / 4`, or at `ear.Song.cell_beats(c)` when the song swings) and `render` it; `check` then compares that WAV with the
-  original. `render --pdf` gives the sheet music.
+- To hear the corrected notes: `spec` writes them as a notewright song spec (one track per role, the built-in `synth:score-*`
+  voices unless you name others) and prints the `--t0` for `check`; `render` it at the recording's sample rate (`--rate 44100`). `render --pdf` gives the sheet music.
 - `listen <render.wav> --spec <spec> --bars A-B` zooms into drum steps and notes heard per beat - a different ruler for the
   same bars when `ear.py` is ambiguous.

@@ -1,10 +1,13 @@
 """Built-in instruments synthesized deterministically on first use (no download): melodic voices and a GM-mapped drum kit.
 Files go to <home>/synth/v1/. Bump VERSION when a sound changes so old renders keep their files."""
+import functools
+import json
 import math
 import random
+import re
 from pathlib import Path
 
-from . import paths, wavinfo
+from . import additive, paths, wavinfo
 
 VERSION = "v1"
 RATE = 44100
@@ -164,11 +167,45 @@ def folder() -> Path:
     return paths.home() / "synth" / VERSION
 
 
+def _voice_regions(voice, stem, base):
+    """One region per rendered key of a voice (or per piece of a kit), files <stem>-<key>.wav in base."""
+    spans = [(int(k), int(k), int(k)) for k in sorted(voice["keys"], key=int)] if "keys" in voice else additive.roots(voice)
+    return [{"sample": str(Path(base) / f"{stem}-{key:03d}.wav"), "lo": lo, "hi": hi, "key": key, "lovel": 0, "hivel": 127} for key, lo, hi in spans]
+
+
+_peak = functools.lru_cache(maxsize=None)(lambda text: additive.peak(json.loads(text)))
+
+
+def _write_voice(voice, key, path):
+    piece = voice["keys"][str(key)] if "keys" in voice else voice
+    wavinfo.write_mono16(path, additive.render(piece, additive.hz(key), seed=59 + key), RATE, peak=_peak(json.dumps(voice, sort_keys=True)))
+
+
+def _voice_entry(instrument_id, name, voice, base, source, text, tags):
+    return {"id": instrument_id, "name": name, "kind": "drums" if "keys" in voice else "melodic", "source": source, "license": "generated (CC0)",
+            "description": text, "tags": list(tags), "attack": .0002, "release": voice.get("release", .3), "regions": _voice_regions(voice, name, base)}
+
+
+def add_voice(instrument_id, voice, folder):
+    """Renders a voice (additive.py) of the user's own into folder and returns its catalog entry."""
+    additive.check(voice)
+    name = re.sub(r"[^a-z0-9]+", "-", instrument_id.split("/")[-1].split(":")[-1].lower()).strip("-") or "voice"
+    entry = _voice_entry(instrument_id, name, voice, folder, "local", voice.get("description", "synthesized from a voice definition"), voice.get("tags", []))
+    for region in entry["regions"]:
+        _write_voice(voice, region["key"], Path(region["sample"]))
+    (Path(folder) / f"{name}.voice.json").write_text(json.dumps(voice, indent=1, ensure_ascii=False), encoding="utf-8")
+    return entry
+
+
 def ensure(sample_path: Path):
     """Generates a built-in sample on demand."""
     if sample_path.exists():
         return
     stem = sample_path.stem
+    if stem.rpartition("-")[0] in additive.SCORE:
+        name, _, key = stem.rpartition("-")
+        _write_voice(additive.SCORE[name], int(key), sample_path)
+        return
     if stem.startswith("kit-"):
         name = stem[4:]
         wavinfo.write_mono16(sample_path, _drum(name, DRUM_KEYS[name]), RATE)
@@ -190,4 +227,6 @@ def entries():
                    "tags": ["drums", "kit", "electronic", "808", "builtin", "synth"], "attack": .001, "release": .1,
                    "regions": [{"sample": str(base / f"kit-{name}.wav"), "lo": key, "hi": key, "key": key, "lovel": 0, "hivel": 127}
                                for name, key in DRUM_KEYS.items()]})
+    for name, voice in additive.SCORE.items():
+        result.append(_voice_entry("synth:" + name, name, voice, base, "builtin", voice["description"], voice["tags"] + ["score", "builtin", "synth"]))
     return result

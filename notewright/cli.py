@@ -188,6 +188,10 @@ def cmd_instruments(args):
         if len(args.terms) != 2:
             raise SystemExit("usage: instruments add <id> <file.wav> --root C4")
         _print(_brief(catalog.add_file(args.terms[0], args.terms[1], root=_root(args.root))))
+    elif action == "synth":
+        if len(args.terms) != 2:
+            raise SystemExit("usage: instruments synth <id> <voice.json>  (voice format: reference/instruments.md, Voices defined by numbers)")
+        _print(_brief(catalog.add_voice(args.terms[0], args.terms[1])))
     elif action == "info":
         for i in args.terms:
             entry = catalog.get(i)
@@ -710,8 +714,8 @@ def main(argv=None):
     sub.add_parser("doctor", help="check Python, .NET/Mono, the renderer build, instrument downloads and MuseScore")
     p = sub.add_parser("setup", help="start-of-work check that fixes what it can (test render on each runtime, keeps the fastest that works); cached")
     p.add_argument("--force", action="store_true", help="run every check again instead of using the cached result")
-    p = sub.add_parser("instruments", help="list / find / fetch / scan / add / info / remove instruments")
-    p.add_argument("action", choices=["list", "find", "fetch", "scan", "add", "info", "remove"])
+    p = sub.add_parser("instruments", help="list / find / fetch / scan / add / synth / info / remove instruments")
+    p.add_argument("action", choices=["list", "find", "fetch", "scan", "add", "synth", "info", "remove"])
     p.add_argument("terms", nargs="*")
     p.add_argument("--kind", choices=["melodic", "drums"])
     p.add_argument("--installed", action="store_true")
