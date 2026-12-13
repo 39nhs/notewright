@@ -18,20 +18,18 @@ not defaults.
    - 7th/9th colours: ii7–V7–Imaj7, iii7–VI7–ii7–V7, Imaj7–IVmaj7, Dm9–G9–Cmaj7, minor ii–V (iiø7–V7–i)
    - blues: 12-bar I7–IV7–I7–I7–IV7–IV7–I7–I7–V7–IV7–I7–V7; epic: i–VI–III–VII, i–VI–iv–V
    Change something in the chorus or B section (harmonic rhythm, register, inversion, a key change).
-3. **Melody**: the chorus hook first (three candidates, pick by [songwriting.md](songwriting.md#41-write-the-hook-first)); a
-   motif developed by repetition, sequence, truncation and pushes; small steps with about one leap per line; chord tones on
-   strong beats; lines of 2–4 bars that cross bar lines and end on a held note; the chorus higher than the verse. Keep it
-   singable (about an octave and a half).
+3. **Melody**: develop the central gesture first ([songwriting.md](songwriting.md#41-write-the-hook-first)). Use repetition,
+   sequence, truncation or displacement. For a vocal, check the singer's range and leave room to breathe.
 4. **Groove**: genre drum pattern (below), bass locks to kick, chords rhythm complements melody (sustained under busy melody,
    rhythmic under long notes).
-5. **Energy curve**: build the verse by taking parts out of the chorus; raise register, density and velocity toward choruses;
-   drop elements before a big entry (a bar of silence or only pads before the chorus works); something changes every 8 bars.
+5. **Energy curve**: locate peaks and open spaces. A return can intensify, shed parts or trade foreground voices.
+   Choose how register, density and dynamics convey this.
    Write it as the plan table of [songwriting.md](songwriting.md#3-the-plan-table) and compare it with `check`'s `music.shape`.
 
 ## Start and end (default)
 
-Unless the user asks for a cold open, a hard ending or a seamless loop, every song gets room to breathe at both ends, so it
-neither jumps in at full level nor stops dead:
+Choose edges that fit the plan. A pickup or a clean first hit can launch a riff, and a deliberate cutoff can frame a sting.
+Check for clicks and accidental truncation. For a gradual entrance and release use these defaults:
 
 - **Lead-in, 1–2 bars:** before the first full-band bar, something soft sets the key and tempo — a pad or held chord, a quiet
   piano/guitar figure, ambience or a noise swell. Fade it in (`masterAutomation` `volume` from about -30 dB to 0 over the bars,
@@ -45,8 +43,8 @@ The render `advice` flags a song that starts or ends at almost full level.
 
 ## Reference songs
 
-Songs start from a reference ([styles.md](styles.md#0-start-from-a-reference): what to take, what to write new, at most two
-references, the reference map). When the user names a song to work from ("like X", "X 느낌으로") and does not say how to use
+For reference-led work see [styles.md](styles.md#0-start-from-a-reference) for the reference map and borrowed traits.
+When the user names a song to work from ("like X", "X 느낌으로") and does not say how to use
 it, the default is fixed: **borrow part of its chord progression**, not a loose homage. A new piece that only shares the mood, tempo or instruments is rarely
 recognized; the reference's own harmony is what makes a listener name it on first hearing.
 

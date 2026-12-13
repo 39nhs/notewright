@@ -30,6 +30,17 @@ models writing music finds the same failure modes ([L1]–[L9] in section 9):
 
 ## 1. The core seven
 
+First choose a direction using [styles.md 0.4](styles.md#04-three-directions). The detailed chorus, vocal, bass and
+drum recipes below describe **one rising pop arrangement**. Apply only the parts that fit the chosen form. The plan
+takes precedence throughout, including when interpreting warnings.
+
+- For a stripped refrain, remove the beat and lower the voice at the return. Check that the gaps open as planned.
+- For a riff-led loop, let the bass carry the identity. Vary the accents around it and check the last-to-first transition.
+- For a continuous cue, trace a gesture through changing registers or timbres. A single swell can replace sectional repeats.
+- For other forms, identify what listeners recognise and where the contrast comes from. A chorus, drums and vocals are optional.
+
+For a rising pop arrangement:
+
 1. **Write one hook and repeat it.** A 1–2 bar rhythm and note shape is the face of the song. It comes back 3–4 times in the
    chorus and is heard in the intro or a riff too. Roughly 15–35 % of a song is new material; the rest is repetition and variation.
 2. **Change one big thing per section.** Between verse and chorus, flip one of: note length, amount of rest, line length,
@@ -51,15 +62,15 @@ models writing music finds the same failure modes ([L1]–[L9] in section 9):
 
 | Step | What you make | Read |
 |---|---|---|
-| 1. Reference | 1–2 reference songs and what to take from them | [styles.md](styles.md#0-start-from-a-reference) |
+| 1. Direction | brief, reference map or card, and selected direction from [styles.md](styles.md#04-three-directions) | 1 |
 | 2. Plan | the plan table: sections, bars, energy, roles, register, harmonic rhythm | 3 |
-| 3. Hook | three chorus-hook candidates → pick one | 4.1 |
-| 4. Tune | chorus → verse → pre-chorus, with the words if there are words | 4 |
+| 3. Hook | three treatments of the central idea → pick one | 4.1 |
+| 4. Tune | defining phrase → related phrases and transitions, with words where applicable | 4 |
 | 5. Harmony | a progression family and harmonic rhythm per section | [styles.md](styles.md#7-harmony-families) |
 | 6. Parts | bass, two guitars or two keys, pads, countermelody, drums | 5 |
 | 7. Links | fills, stops, builds, drop-outs | 6 |
 | 8. Count | the beats of every bar | 7 |
-| 9. Measure | `check`: shape against the plan, fix the craft warnings (three rounds at most) | 7 |
+| 9. Measure | `check` against plan and recent pieces, address unintended repetitions (three rounds at most) | 7 |
 
 - Say each step's result to the user (or write it in a `plan.md` next to the spec) before the next one. No notes before the plan.
 - Write notes **by hand, line by line** in patterns. Let generators (`"as": "bass"`, `"arp"`, `groove`) write accompaniment
@@ -67,7 +78,8 @@ models writing music finds the same failure modes ([L1]–[L9] in section 9):
 
 ## 3. The plan table
 
-Write this before any note. Energy is 1–10 and only the biggest section is 10; if every section is near 10 there is no contrast.
+Write this before any note. Use relative energy from 1 to 10. For a steady cue show changes in colour or space instead.
+Adapt the columns to the piece. This example uses a rising pop form.
 
 | Section | Bars | Energy | Roles heard | Drums | Vocal: range · entry | Harmonic rhythm | New here |
 |---|---|---|---|---|---|---|---|
@@ -81,7 +93,7 @@ Write this before any note. Energy is 1–10 and only the biggest section is 10;
 | last chorus | 8–16 | 10 | everything | ride or 16ths | a semitone or tone up, or a layer more | as chorus 1 | the biggest point |
 | outro | 4 | 4 | the intro riff | one hit and out | — | — | — |
 
-The values are a format sample: take them from your reference. Rules of thumb for the form:
+Rules of thumb for this pop form:
 
 - **The first chorus arrives within 30–45 seconds** (hit pop averages about 39 s; intros 5–10 s).
 - **J-pop / anime form:** intro 4–8, A-melo 8–16, B-melo 4–8, sabi 8–16, interlude 4–8, C-melo 4–8, otoshi-sabi 4–8, last
@@ -99,11 +111,10 @@ The values are a format sample: take them from your reference. Rules of thumb fo
 
 ### 4.1 Write the hook first
 
-1. Decide the **rhythm** of the chorus's first line first. It must be recognisable clapped. One even note per beat is not a hook.
-2. Put notes on it. Memorable tunes have a **common overall shape** (the first line rises, the second falls) plus **one
-   unusual thing** (an unexpected leap, or unusually many repeated notes).
-3. Write **three candidates with different rhythms** and choose by the table below, not by feel.
-4. Plan more than one hook: besides the vocal hook, an intro riff or a wordless post-chorus figure (for example 5-3-5-3 eighths).
+1. Start with three distinct onset patterns. For a textural idea sketch three attack and decay envelopes.
+2. Trace a different contour and ending for each. Keep a memorable feature that can survive a change of instrument.
+3. Pick the clearest fit to the chosen direction and the words or scene. Check that it can return where planned.
+4. For a rising pop chorus, the following tests help. An exposed or descending refrain can stand out by what falls away.
 
 | Hook test | Check |
 |---|---|
@@ -304,7 +315,8 @@ the voice did not grow.
 
 1. **Count.** The note lengths of every bar add up to the meter, and every section starts on a bar line. Miscounting is the
    commonest model error; `check` reports patterns whose length does not fit.
-2. **Measure.** Run `check <spec>` and read `music.shape` (one row per section) against the plan table:
+2. **Measure.** Run `check <spec>` and read `music.shape` against the plan table. The right column illustrates a rising
+   pop chorus. For other forms compare the planned direction of change, including intentional drops or stable passages.
 
    | `music.shape` field | Compare with the plan |
    |---|---|
@@ -323,8 +335,8 @@ the voice did not grow.
    vox/vocal/voice/sing is sung (`music.leadSung`); any other lead is an instrument and gets the same line checks: lines boxed
    in bars and one rhythm per bar still warn, the checks about breath and syllables (pushes, line length, entries, contour, long
    notes) come as info.
-3. **Fix.** Fix each `music.craft` warning and measure again; three rounds at most. Tell the user what is left and why (a rap or
-   a vocal chop written narrow on purpose, a genre that keeps one groove).
+3. **Fix.** Investigate each `music.craft` warning. Correct unintended issues, then measure again, three rounds at most.
+   Document deliberate exceptions and compare with recent pieces using [styles.md 0.4](styles.md#04-three-directions).
 4. **Don't grade yourself.** Self-grading raises the score, not the song. Choose by the hook table (4.1) and the measurements.
 5. **Deliver:** the plan table, the hook (note names and rhythm), the warnings left, what was borrowed from the reference
    ([styles.md](styles.md#0-start-from-a-reference)) and what to listen for. Ask for reactions in musical terms and use them
