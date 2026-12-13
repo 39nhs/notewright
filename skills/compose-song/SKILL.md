@@ -122,6 +122,8 @@ Every command prints JSON. Data (instrument downloads, catalog, renderer build) 
    wherever the song is published), and what to listen for. Ask for feedback in musical terms (e.g. "lead too loud in the
    chorus?"), iterate, and carry the reactions into the next song.
 
+Use [match-timbre](../match-timbre/SKILL.md) for instrument estimation and parameter fitting on an aligned score.
+
 ### Corrected score previews
 
 For fixed_notes.json or a request to reproduce a previous score preview, follow the

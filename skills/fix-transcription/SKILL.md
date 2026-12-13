@@ -65,6 +65,9 @@ lead (`--side peaks 9-12`).
 `scripts/fix_template.py` is the skeleton of the per-song correction script (ghosts, bass, lead/chords, voting, kicks,
 MIDI + `fixed_notes.json` + `fix_log.txt`); `import ear` gives the same measurements as functions.
 
+For instrument recognition or fitting synthesizer parameters to a recording, pass the aligned notes to the
+dedicated [match-timbre skill](../match-timbre/SKILL.md). Reuse its accepted voice map and mix for preview.
+
 ## Preview the corrected score
 
 For an audible correction use [direct score preview](reference/preview.md). Run

@@ -9,6 +9,17 @@ Claude가 **com.graze.music 엔진(재생 V3)** 으로 곡을 작곡·편곡·�
 1부 완성 시점 엔진으로 한 번 다시 맞춰 재생 V3를 여기서 출시했습니다(Unity·게임 전용 코드 제외). 그 밖에는 서로 병합하지 않습니다
 ([AGENTS.md](AGENTS.md)). `--unity` 출력은 Unity 모듈의 song.json 형식입니다.
 
+## 원곡에 맞춰 음색 추정 및 합성 조정하기
+
+독립 스킬 [match-timbre](skills/match-timbre/SKILL.md)는 WAV와 시간축을 맞춘 채보에서 악기 후보를 찾고
+배음, 미세 음정, 어택, 감쇠와 드럼 노이즈를 조정한다. 추정이 불확실하면 기존 악기 배정을 유지한다.
+중단한 작업은 같은 입력과 출력 폴더에 `--resume`을 붙여 이어간다.
+
+```
+python notewright.py match-timbre ref.wav fixed_notes.json --song song.json --out fit
+python notewright.py preview fixed_notes.json --song song.json --map fit/roles.json --mix fit/mix.json --prefix mix/fitted
+```
+
 ## 교정한 악보의 WAV·MP3 미리듣기
 
 ```

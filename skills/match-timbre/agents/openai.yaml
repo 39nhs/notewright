@@ -1,0 +1,4 @@
+interface:
+  display_name: "Match Timbre"
+  short_description: "Estimate instruments and fit synthesizer settings"
+  default_prompt: "Use $match-timbre to match the score preview to my reference WAV and resume any existing fit."
