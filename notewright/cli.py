@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 from . import __version__, catalog, engine, export, listen, midi, midiread, mml, musiccheck, musicxml, paths, spec as specs, synthkit
+from . import taste
 from .notes import name as note_name
 
 EXAMPLES = paths.PLUGIN_DIR / "examples"
@@ -89,6 +90,26 @@ def _fingerprint():
     return keys
 
 
+def cmd_taste(args):
+    try:
+        if args.action != "show":
+            taste.update(args.action, getattr(args, "value", None), getattr(args, "song", ""), getattr(args, "avoid", []))
+        profile = taste.brief(full=args.action == "show")
+    except OSError:
+        raise ValueError("Cannot read the listening log or write the local taste profile.") from None
+    ok = profile["status"] not in ("profile-unreadable", "source-unavailable")
+    _print({"ok": ok, "taste": profile})
+    return 0 if ok else 2
+
+
+def _music(meta):
+    report = musiccheck.check(meta)
+    review = taste.review(meta, report.get("lead"))
+    if review is not None:
+        report["tasteReview"] = review
+    return report
+
+
 def cmd_setup(args):
     """Start-of-work check that fixes what it can: Python, data and temp folders, the renderer (a test render on each installed
     runtime, keeping the fastest that works), built-in instruments, downloads, MuseScore. Cached until the environment changes."""
@@ -100,7 +121,7 @@ def cmd_setup(args):
         try:
             saved = json.loads(cache.read_text(encoding="utf-8"))
             if saved.get("fingerprint") == fingerprint and saved["result"].get("ok"):
-                _print(dict(saved["result"], cached=True))
+                _print(dict(saved["result"], cached=True, taste=taste.brief()))
                 return 0
         except (OSError, ValueError, KeyError):
             pass
@@ -162,7 +183,7 @@ def cmd_setup(args):
     result = {"ok": ok, "version": __version__, "runtime": rt.get("runtime"), "checks": checks, "actions": actions, "cached": False}
     if ok:
         cache.write_text(json.dumps({"fingerprint": fingerprint, "result": result}, ensure_ascii=False), encoding="utf-8")
-    _print(result)
+    _print(dict(result, taste=taste.brief()))
     return 0 if ok else 1
 
 
@@ -357,7 +378,7 @@ def _summary(song, meta):
 
 def cmd_check(args):
     song, meta = _compile(args.spec, auto_fetch=not args.no_fetch)
-    _print(dict(_summary(song, meta), ok=True, music=musiccheck.check(meta)))
+    _print(dict(_summary(song, meta), ok=True, music=_music(meta)))
     return 0
 
 
@@ -630,7 +651,7 @@ def cmd_render(args):
         result["files"]["credits"] = str(export.write_credits(meta, out_dir / "CREDITS.md"))
     result["files"]["songJson"] = str(song_path)
     result["summary"] = _summary(song, meta)
-    result["music"] = musiccheck.check(meta)
+    result["music"] = _music(meta)
     _print(result)
     return 0
 
@@ -726,6 +747,15 @@ def main(argv=None):
     sub.add_parser("doctor", help="check Python, .NET/Mono, the renderer build, instrument downloads and MuseScore")
     p = sub.add_parser("setup", help="start-of-work check that fixes what it can (test render on each runtime, keeps the fastest that works); cached")
     p.add_argument("--force", action="store_true", help="run every check again instead of using the cached result")
+    p = sub.add_parser("taste", help="link a local listening log or record personal composition feedback")
+    actions = p.add_subparsers(dest="action", required=True)
+    actions.add_parser("show", help="show full private feedback")
+    actions.add_parser("link", help="read an external Markdown/text log on every setup").add_argument("value", metavar="FILE")
+    actions.add_parser("unlink", help="disconnect the log, keeping local feedback")
+    feedback = actions.add_parser("add", help="append a listener's reaction to the private profile")
+    feedback.add_argument("value", metavar="FEEDBACK")
+    feedback.add_argument("--song", default="")
+    feedback.add_argument("--avoid", action="append", default=[], metavar="DEGREES")
     p = sub.add_parser("instruments", help="list / find / fetch / scan / add / synth / info / remove instruments")
     p.add_argument("action", choices=["list", "find", "fetch", "scan", "add", "synth", "info", "remove"])
     p.add_argument("terms", nargs="*")
@@ -822,7 +852,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     handlers = {"doctor": cmd_doctor, "setup": cmd_setup, "instruments": cmd_instruments, "new": cmd_new, "check": cmd_check, "render": cmd_render,
                 "convert": cmd_convert, "plugins": cmd_plugins, "midi": cmd_midi, "tempo": cmd_tempo, "mml": cmd_mml,
-                "listen": cmd_listen}
+                "listen": cmd_listen, "taste": cmd_taste}
     try:
         return handlers[args.command](args)
     except (specs.SpecError, catalog.CatalogError, engine.EngineError, mml.MmlError, listen.ListenError, RuntimeError, FileNotFoundError,

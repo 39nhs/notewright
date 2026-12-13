@@ -134,6 +134,23 @@ python3 notewright.py listen take.wav --bars 9-12         # 9-12마디 확대: �
 [bossa](examples/bossa.json) · [ambient](examples/ambient.json) · [blues](examples/blues.json) · [folk68](examples/folk68.json).
 예제의 템포·조·화성·악기는 그 카드의 선택일 뿐 기본값이 아닙니다.
 
+### 개인별 평가 기록 연결
+
+```
+python notewright.py taste link "owner-taste.md"
+python notewright.py taste add "선율의 같은 끝맺음이 반복됨" --song "곡 이름" --avoid 321
+python notewright.py taste show
+python notewright.py taste unlink
+```
+
+`link`는 사용자가 지정한 UTF-8 Markdown 또는 텍스트 파일의 경로를 개인 데이터 폴더의 `taste.json`에 저장합니다.
+`setup`은 매번 해당 파일을 다시 읽고 최근 로컬 평가도 함께 출력합니다. 연결한 뒤에는 `setup`과 `taste`의 출력에
+개인 기록이 들어가므로 공개 로그에 올리지 마세요. 연결 원본은 읽기 전용이며 `add`는 이 컴퓨터의 개인 기록에만 추가합니다.
+`unlink`는 원본과 로컬 평가를 보존하고 외부 파일 연결을 끊습니다. `NOTEWRIGHT_HOME`마다 구성이 독립적입니다.
+
+`--avoid`로 지정한 계이름 숫자열은 `check`와 `render`의 `music.tasteReview`에서 실제 음과 짧은 음을 덜어낸 선율로 검사합니다.
+[사용 범위와 한계](skills/compose-song/reference/taste.md)를 참고하세요.
+
 ### 한 소절 안에서 화성이 빠르게 바뀌는 곡
 
 “멜로디와 드럼은 유지하고 후렴 화성만 휙휙 바꿔줘”처럼 요청하면
