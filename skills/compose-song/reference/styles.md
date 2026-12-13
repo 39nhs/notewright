@@ -5,13 +5,8 @@ sounds, harmony and form of the first example it read. This file names what pull
 keep them apart, the style axes the spec offers, and style cards to start from. (Adapted from com.graze.music's
 `Documentation~/composition-styles.md`, which found the same problem in the engine's own test songs.)
 
-**Songs start from a reference** (section 0). The rules and cards below fill in what the reference leaves open, and are the
-whole story only for songs nobody can be asked about (automatic tests, a quick feature check). The order of work for the song
-itself (plan, hook, tune, parts, measuring) is [songwriting.md](songwriting.md).
-
-**When the cards apply:** whenever the user has not fixed the style and there is no reference: test songs, demos, "make me a
-song/BGM", several songs at once, and every song after the first in a conversation. What the user asks for always wins (genre,
-tempo, key, instruments, a reference song); the cards only fill in what the brief leaves open.
+Start with the brief. Use section 0 to decide what stays fixed, then [contrast three directions](#04-three-directions)
+before the [songwriting plan](songwriting.md). The cards are starting points for the choices still open.
 
 ## 0. Start from a reference
 
@@ -20,11 +15,11 @@ rules against them only block the bad without saying what is good: avoiding the 
 colourful chords that do not lead anywhere. A song people liked brings progression, groove and form that already fit together.
 
 1. **The user names a song: use it.** If they do not say how, follow 0.1.
-2. **No song named: ask for one or two** — the title, the parts they like (the chorus progression, the drums, the sound) and a
-   chord chart or MIDI if they have one. Do not invent a reference or substitute "something like it". In a conversation that
-   already had songs, reuse what the user liked and avoid the references of the last few songs.
-3. **Cards (section 4) only for songs nobody can be asked about:** automatic tests, CI songs, short feature checks. Say
-   "no reference: test song" in the description.
+2. **No song named:** if the request depends on matching a particular sound, ask which song and which parts they like.
+   When the user leaves the choice to you, pick or design a card (section 4) and compose original material. Never invent a
+   reference. For a test or demo, choose a card that exercises the feature and record it.
+3. **Scope the match:** for a rhythm-only reference keep that rhythm and design the harmony and form independently.
+   For an unspecified close match use 0.1. In a series keep what the user liked and vary the rest.
 4. **Chords only from sure sources:** the user's chart, a MIDI file (`midi <file>` reads the chord of every bar), or a song you
    know for certain. When unsure, ask; a wrong progression is not recognised.
 
@@ -65,6 +60,54 @@ When delivering, say what was borrowed: the progression (numerals and chord name
 bars of the new song, and where the groove and sounds came from. The user's reactions ("the chorus is good", "the drums are
 weaker than the original") decide the next song: keep them in mind for the rest of the conversation.
 
+### 0.4 Three directions
+
+For a **new piece**, keep a short record in the plan. Reuse it on revisions. Follow the source for covers and transcription.
+
+1. List fixed choices, including the genre's identifying traits, requested instruments, purpose, duration, any loop seam
+   and the reference map. Keep these in **all three** options. If everything is fixed, skip the draw.
+2. Read up to three recent plans in the current project or conversation, if available. Run the helper below once.
+   Omit the flags on the first open draw. Repeat `--lock` for each fixed axis and `--avoid` for each recent direction code.
+   Use the returned seed with the same flags to resume. The helper saves nothing. Never use the same constant seed for
+   unrelated songs. Without Python, sketch three rows by hand using the same axes and avoid recent choices.
+
+   ```sh
+   python3 "${CLAUDE_PLUGIN_ROOT}/skills/compose-song/scripts/style.py" draw --lock form --avoid "$PREVIOUS_CODE"
+   ```
+
+3. Make each row a musical idea in one sentence. For an open genre, consider different cards or traditions. Within a
+   genre, vary the writing itself. Choose a cause and consequence, e.g. **a delayed hook leaves room for a bass reply**.
+   Adapt conflicting suggestions. Keep the pulse idiomatic, chords connected and parts playable.
+   Compare these six axes against each other and recent pieces:
+
+   | Axis | What to put in the plan |
+   |---|---|
+   | pulse | mark the accents and rests in a bar or cycle, including the bass entrance |
+   | hook | clap the attacks and trace the intervals or the recurring change in timbre |
+   | harmony | sketch bass motion, chord durations and where tension resolves |
+   | texture | name the foreground voice, its register, articulation and who answers |
+   | form | give phrase lengths, returns and transitions, or the path across a loop seam |
+   | arc | locate the strongest contrast and say what drops out or enters there |
+
+4. Aim for four clear differences per pair, including pulse or hook and form or arc when free. With fewer than four
+   available axes, differentiate all that fit. Transposition, BPM nudges, gain and preset swaps alone count for zero.
+   Prefer the best fit to the brief, then the most distinct from recent work. Never default to row one. Keep **one**
+   direction, its code, seed, flags and actual choices in the plan. Codes track prompts only. For a batch, carry each choice
+   into the next draw. Inside a song, let a recognisable motif recur.
+5. **After writing**, compare the realised accent patterns, hook and chord changes in the score, and the order of peaks,
+   rests and entries in `check` → `music.shape`. If the old pattern is still there, rewrite the affected phrase and its
+   accompaniment, then recheck. A new patch over the same notes will leave the same pattern.
+   When two exported MIDIs are available, compare corresponding lead or bass lines by exact track names from `midi`:
+
+   ```sh
+   python3 "${CLAUDE_PLUGIN_ROOT}/skills/compose-song/scripts/style.py" compare old.mid "Lead" new.mid "Theme"
+   ```
+
+   This reports shared five-attack figures by signed pitch intervals and inter-onset gaps, ignoring key, BPM and start
+   offset. Positions are zero-based quarter notes. The highest pitch per 1/12-quarter slot represents each line.
+   Inspect the reported spots for accidental reuse. Common figures and deliberate callbacks can match. Fewer than five
+   attacks gives `null`. Changed timings, polyphony and near matches can escape detection. Always check the six axes too.
+
 ## 1. What pulls songs together
 
 | Pull | Where | Pulls toward |
@@ -91,12 +134,11 @@ Patterns listeners have rejected in machine-written songs (each has a check in `
 
 ## 2. Rules
 
-1. **A reference first** (section 0). Without one (a song nobody can be asked about), **pick a style card** (section 4) or fill
-   in the same columns for a new one. No "some song" without a reference or a card.
+1. **Reference or card** (section 0). Design your own card if the menu misses the brief. Follow 0.4 for new writing.
 2. **Say it before writing:** one line to the user naming the card and the value of each axis (tempo, meter and feel, key or mode,
    harmonic rhythm and chord colour, drums, bass, sounds, form, loudness). Put the card in the spec's `description`.
-3. **Differ on at least four axes** from the previous song in this conversation and from the pop template (section 3 lists the
-   axes). Writing several songs in one go: rotate the groups below so each group comes up once before any repeats.
+3. **Compare musical choices** using 0.4. For open batches rotate the groups below as well. Tests and demos should
+   also differ from existing examples on at least four axes. Keep explicit constraints and intentional continuity.
 4. **Leave the defaults alone** unless the card asks for them: 104 or 120 BPM, plain 4/4, A minor or C major, Am F C G or
    I–V–vi–IV, `square-lead` + `pad` + `sub-bass`, one chord per bar, `"groove": "rock"`, `targetLufs` -14, an 8-bar verse/chorus.
 5. **Numbers in the docs and templates are format samples,** not a recipe: they show how to write a field, not what to put in it.
@@ -256,7 +298,7 @@ They are not bad sounds; they are bad when every song and every section comes ba
 
 ## 8. Drums per section
 
-The drums are the biggest energy handle. Machine-written songs tend to lay one groove over the whole song: kick on 1 and 3,
+For music with drums, follow the selected arc. The build below illustrates one pop arrangement. A common rut is kick on 1 and 3,
 snare on 2 and 4, 8th hats, the same fill every four bars.
 
 1. **Each section has its own drums:** intro (none, or percussion only), verse (sparse: kick, soft snare, closed hats or rim),
@@ -425,18 +467,12 @@ Short on purpose: the more rules in a prompt, the more get dropped. The details 
 
 ```text
 [Songwriting]
-Read skills/compose-song/reference/songwriting.md and follow its order. Before any note, write the plan table
-(sections, bars, energy, roles, vocal range and entry, harmonic rhythm).
-1. Start from a reference song (styles.md section 0). If none was given, ask for one or two.
-2. Write three chorus-hook candidates (a 1-2 bar rhythm and note shape), pick one, repeat it 3-4 times in the chorus and let the
-   intro or a riff echo it.
-3. Flip one of note length, rests, line length or entry point between verse and chorus; sing the chorus higher.
-4. Build the verse by taking parts out of the chorus; at most four roles at once; change something every 8 bars; the last
-   chorus is the biggest.
-5. Speech rhythm: push stressed syllables an eighth early across the beat, rest at line ends, let instruments answer.
-6. Bass: root on 1, then fifths, octaves, passing and approach notes; two guitars or keys split register and rhythm; write the
-   tune, bass and fills per line by hand (no bar copied eight times).
-7. Count the beats of every bar, run `check`, compare music.shape with the plan and fix music.craft (three rounds at most).
-   Never decide by yourself that it is good.
-Sound (mixing.md), harmony families (styles.md 7), drums (styles.md 8) and genres (styles.md 9) when you reach that step.
+Read styles.md 0 and 0.4. Preserve the brief and any requested reference traits. For original work draw three directions,
+choose one by fit and contrast with recent songs, and record it. Keep the existing direction on revisions.
+Follow songwriting.md. Plan sections, bars, energy, roles, register, entry and harmonic rhythm before writing notes.
+Try three rhythms for the central idea. Write phrases by hand. Give each part a job and each return a reason.
+Use the rising pop chorus, held syllables and busy final return only where they fit. Keep loops seamless.
+Count beats, run check, compare music.shape with the plan and recent songs, and investigate craft warnings.
+Compare corresponding MIDI lines when available. Fix unintended repetition and recheck up to three times.
+Use mixing.md for sound and styles.md 7–9 for harmony, drums and genres.
 ```

@@ -128,12 +128,26 @@ python3 notewright.py listen take.wav --bars 9-12         # 9-12마디 확대: �
 [mixing](skills/compose-song/reference/mixing.md) · [composition](skills/compose-song/reference/composition.md) ·
 [styles](skills/compose-song/reference/styles.md) · [songwriting](skills/compose-song/reference/songwriting.md) ·
 [listening](skills/compose-song/reference/listening.md).
-곡은 레퍼런스 곡에서 출발해 [songwriting.md](skills/compose-song/reference/songwriting.md)의 순서(설계표 → 훅 → 선율 → 파트 → 구간 연결 →
+곡은 요청과 레퍼런스 또는 스타일 카드에서 출발해 [songwriting.md](skills/compose-song/reference/songwriting.md)의 순서(설계표 → 훅 → 선율 → 파트 → 구간 연결 →
 `check`로 재고 고치기)로 씁니다.
 예제(스타일 카드별 템플릿): [pop](examples/pop.json) · [orchestral](examples/orchestral.json) · [mathrock](examples/mathrock.json) ·
 [bossa](examples/bossa.json) · [ambient](examples/ambient.json) · [blues](examples/blues.json) · [folk68](examples/folk68.json).
-예제의 템포·조·화성·악기는 그 카드의 선택일 뿐 기본값이 아닙니다. 스타일을 정하지 않은 곡(시험곡, 데모, "아무 곡")은
-레퍼런스 곡이 없으면 [styles.md](skills/compose-song/reference/styles.md)의 스타일 카드를 먼저 고르고, 직전 곡과 축 4개 이상 다르게 만듭니다.
+예제의 템포·조·화성·악기는 그 카드의 선택일 뿐 기본값이 아닙니다.
+
+### 같은 장르에서 다른 곡 쓰기
+
+새 곡은 [작곡 지침](skills/compose-song/reference/styles.md#04-three-directions)에 따라 리듬·훅·화성·악기 역할·형식·강약 전개를
+세 방향으로 구상합니다. 사용자가 지정한 조건을 유지하면서 최근 곡과 가급적 네 가지 이상 다르게 씁니다.
+채보와 기존 곡 수정에는 원래 설계를 유지합니다.
+
+```
+python skills/compose-song/scripts/style.py draw --lock form
+python skills/compose-song/scripts/style.py compare old.mid "Lead" new.mid "Theme"
+```
+
+첫 명령은 형식을 유지합니다. 결과의 `seed`와 옵션을 기록하면 `--seed`로 재현할 수 있고, 다음 곡에서는 선택한
+`code`를 `--avoid`로 최대 세 개까지 제외할 수 있습니다. 두 번째 명령은 MIDI 트랙에서 다섯 음의 음정 간격과
+시작 간격이 일치하는 위치를 찾습니다. 전체 곡의 유사도는 악보와 `check`의 구간별 변화도 함께 보며 판단합니다.
 
 ## 구조
 

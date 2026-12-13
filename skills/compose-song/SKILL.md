@@ -44,19 +44,16 @@ Every command prints JSON. Data (instrument downloads, catalog, renderer build) 
      needs network access to github.com (on claude.ai: code execution network access "package managers" or wider).
 2. **Understand the brief:** genre, mood, tempo, length, key, instruments, output formats (WAV / stems / MIDI / sheet music
    PDF / Unity). Ask only about what you cannot reasonably choose yourself; otherwise decide and say what you chose.
-   **Reference first:** songs start from a reference song ([reference/styles.md](reference/styles.md#0-start-from-a-reference)):
-   the one the user names, else ask for one or two (title and the parts they like). Borrow its signature progression, groove,
-   tempo, form and sounds; write the melody, lyrics and riffs new; at most two references. Unless the user says how to use it,
-   borrow part of its chord progression so a listener recognizes it on first hearing
-   ([reference/composition.md](reference/composition.md#reference-songs)).
-   **Style:** only a song nobody can be asked about (a test or demo song) takes a style card from
-   [reference/styles.md](reference/styles.md) instead of a reference, never the examples: name the card and the value of each
-   axis (tempo, meter and feel, key or mode, harmonic rhythm, drums, bass, sounds, form, loudness) before writing, and differ
-   from the previous song in the conversation on at least four axes.
-   **Plan before notes:** follow [reference/songwriting.md](reference/songwriting.md): the plan table (sections, bars, energy,
-   roles, vocal range and entry, harmonic rhythm, what is new) and the vocal plan, then three chorus-hook candidates and pick one.
-   **Start and end:** unless the user wants a cold open, a hard ending or a seamless loop, give every song a soft 1–2 bar
-   lead-in and let its last 1–2 bars ring out; see [reference/composition.md](reference/composition.md#start-and-end-default).
+   **New compositions:** follow [styles.md](reference/styles.md#0-start-from-a-reference). Keep the user's constraints and
+   chosen reference traits. For open briefs use a style card or design one. For covers, corrections, re-renders and revisions
+   preserve the source and the approved plan unless the user requests a new direction.
+   **Before notes**, run the bundled Python helper for three contrasting directions on the remaining choices:
+   `python3 "${CLAUDE_PLUGIN_ROOT}/skills/compose-song/scripts/style.py" draw` (standard library, no setup or downloads).
+   Use [the contrast procedure](reference/styles.md#04-three-directions) for locks, recent codes, selection and the manual
+   fallback. Compare groove, motif, harmony, texture, form and energy even inside one genre. Choose one coherent direction.
+   **Plan:** follow [songwriting.md](reference/songwriting.md). Map sections, bars, energy, roles, entry, register, harmonic
+   rhythm and the main change. Audition three short hook ideas on paper, or three treatments of a texture for a soundscape.
+   Choose the opening and ending to fit the form. Protect the seam of a loop.
 3. **Pick instruments** (see [reference/instruments.md](reference/instruments.md)):
    - `instruments find <words> [--kind drums]` searches built-in synths, the downloadable VSCO 2 CE orchestra and anything
      scanned on this computer. Use the ids it returns, or write `"find:<words>"` in the spec to pick the best match automatically.
@@ -75,9 +72,9 @@ Every command prints JSON. Data (instrument downloads, catalog, renderer build) 
    format samples, not defaults. Format: [reference/spec.md](reference/spec.md).
    Songwriting order and craft: [reference/songwriting.md](reference/songwriting.md); harmony families, drums per section and
    genres: [reference/styles.md](reference/styles.md); format details: [reference/composition.md](reference/composition.md).
-   Write melodies, hooks, bass lines and fills yourself, per 2–4 bar line, chorus first; generate only accompaniment from the
-   chords (`{"chords": "<your progression>", "as": "bass"}`, `{"groove": "<style>"}`), with its own rhythm per section, and use
-   `cycle` for polymeter. Name the tune's track in `"lead"` and the reference in `"reference"`.
+   Write melodies, hooks, bass lines and fills yourself, phrase by phrase, starting with the defining gesture. Generate only
+   accompaniment from the chords (`{"chords": "<your progression>", "as": "bass"}`, `{"groove": "<style>"}`) and use
+   `cycle` for polymeter. Name the tune's track in `"lead"` and any borrowed sections in `"reference"`.
    A reference the user gives as MIDI: `midi <file>` (tempo, key, chords per bar); as audio: `listen <file.wav>` (tempo, form with
    bar counts, energy arc, chords per section, a score estimate; `--bpm` when the tempo is known) or just `tempo <file.wav>`
    ([reference/listening.md](reference/listening.md)).
@@ -90,9 +87,9 @@ Every command prints JSON. Data (instrument downloads, catalog, renderer build) 
    **Measure the craft:** `music.shape` is one row per section (accompaniment onsets per bar, parts, velocity, the lead's range,
    entry, notes per bar, longest note and rests, bass on the root, chords per bar): compare it with the plan table. `music.craft`
    names the habits that make songs monotonous (one vocal rhythm per bar, lines boxed in bars, no pushes or long notes, a melody
-   circling the tonic, roots-only bass, one chord length, one drum bar, stepwise or stock progressions); fix them and measure
-   again, three rounds at most, and tell the user what is left and why
-   ([reference/songwriting.md](reference/songwriting.md#7-count-measure-fix)). Never decide by yourself that the song is good.
+   circling the tonic, roots-only bass, one chord length, one drum bar, stepwise or stock progressions). Fix unintended
+   repetition and measure again, three rounds at most. Report intentional departures. Compare with recent songs using
+   [shape and MIDI](reference/styles.md#04-three-directions) before delivery. A low warning count cannot establish quality.
 6. **Render:** `render <spec> [--stems] [--pdf] [--unity] [--section NAME | --bars 9-16]`. Default output:
    `<spec folder>/out/<title>/` with `<title>.wav`, `.mid`, `.musicxml`, `report.json` and `<title>.song.json`
    (the engine data). A render runs about 8× faster than real time on `dotnet` (about 4× on .NET Framework or Mono).
