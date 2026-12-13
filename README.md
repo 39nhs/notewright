@@ -134,6 +134,20 @@ python3 notewright.py listen take.wav --bars 9-12         # 9-12마디 확대: �
 [bossa](examples/bossa.json) · [ambient](examples/ambient.json) · [blues](examples/blues.json) · [folk68](examples/folk68.json).
 예제의 템포·조·화성·악기는 그 카드의 선택일 뿐 기본값이 아닙니다.
 
+### 한 소절 안에서 화성이 빠르게 바뀌는 곡
+
+“멜로디와 드럼은 유지하고 후렴 화성만 휙휙 바꿔줘”처럼 요청하면
+[빠른 화성 전개 지침](skills/compose-song/reference/rapid-harmony.md)을 사용합니다.
+내성의 반음 이동, 차용화음, 일시적인 전조, 대리화음 등으로 목적지까지 가는 경로를 세 가지로 구상합니다.
+
+```
+python skills/compose-song/scripts/style.py draw --rapid --lock hook --lock pulse
+python skills/compose-song/scripts/style.py harmony "Eb Ebaug Eb6 Eb7 | Abmaj7:2 Gm7b5 C7b9 | Fm9:2 Bb7:2 | Ebmaj9:4" --per 1 --beats 16
+```
+
+두 번째 명령은 악보에 쓰기 전 16박에 화음 10개가 맞게 들어가는지 확인합니다. 첫 화음을 포함하며
+같은 음 구성의 반복과 베이스만 달라지는 전위는 화음 수를 늘리지 않습니다. 실제 연주 음표는 별도로 확인합니다.
+
 ### 같은 장르에서 다른 곡 쓰기
 
 새 곡은 [작곡 지침](skills/compose-song/reference/styles.md#04-three-directions)에 따라 리듬·훅·화성·악기 역할·형식·강약 전개를

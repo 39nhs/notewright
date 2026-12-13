@@ -47,6 +47,10 @@ Every command prints JSON. Data (instrument downloads, catalog, renderer build) 
    **New compositions:** follow [styles.md](reference/styles.md#0-start-from-a-reference). Keep the user's constraints and
    chosen reference traits. For open briefs use a style card or design one. For covers, corrections, re-renders and revisions
    preserve the source and the approved plan unless the user requests a new direction.
+   **Rapid harmony** (화성이 휙휙 바뀌는 곡, 코드가 많은 J-pop, 난잡한 화성, reharmonization): read
+   [rapid-harmony.md](reference/rapid-harmony.md). Use `draw --rapid` on open harmony and time the phrase with
+   `style.py harmony`. Keep an approved lead or groove intact. If the complaint is about formulaic melody, revise
+   the phrase itself first and leave working rhythm parts alone. For revisions only redraw the requested choices.
    **Before notes**, run the bundled Python helper for three contrasting directions on the remaining choices:
    `python3 "${CLAUDE_PLUGIN_ROOT}/skills/compose-song/scripts/style.py" draw` (standard library, no setup or downloads).
    Use [the contrast procedure](reference/styles.md#04-three-directions) for locks, recent codes, selection and the manual
