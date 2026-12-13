@@ -1,7 +1,8 @@
 # Fast harmonic rhythm and reharmonization
 
-Use this for a request for rapid changes, a dense or deliberately chaotic arrangement, a line cliché, or reharmonization
-under a familiar tune. A request like "화성이 휙휙 바뀌는 난잡한 곡" calls for audible harmonic motion. A genre name alone
+Use this for explicitly rapid changes or dense reharmonization. For a different route under the same melody,
+use [phrase alternatives](styles.md#74-phrase-alternatives) first and keep the harmonic rhythm steady.
+A request like "화성이 휙휙 바뀌는 난잡한 곡" calls for audible harmonic motion. A genre name alone
 does not prescribe it. Keep exact reference passages or user-specified chords intact unless asked to reharmonize them.
 
 ## Decide what stays still

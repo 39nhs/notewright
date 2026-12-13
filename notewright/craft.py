@@ -246,7 +246,7 @@ def check(meta):
                                        "one stressed syllable in four an eighth early and tie it over the beat")
         if len(moves) >= 40 and len(leaps) / len(moves) < .08:
             warn("melody-small-intervals", f"{len(leaps)} of {len(moves)} melodic moves are a fourth or wider ({len(leaps) / len(moves):.0%}): "
-                                           "give each line one leap on a stressed word, then step back the other way")
+                                           "keep connected lines; explore a wider interval only at a meaningful accent")
         for s in sung_sections:
             sm = [(a, b) for a, b in zip(_in(line, s), _in(line, s)[1:]) if b[2] != a[2]]
             if len(sm) > 12 and sum(1 for a, b in sm if abs(b[2] - a[2]) >= 5) / len(sm) < .10:
@@ -403,7 +403,9 @@ def _progressions(song, warn):
 
     # stepwise: three diatonic chords (or four of any colour) stepping by seconds in one direction
     stairs = []
+    concentrated = []
     for s, seq in scope:
+        first = len(stairs)
         signed = [((b[2].root - a[2].root + 6) % 12) - 6 for a, b in zip(seq, seq[1:])]
         same_way = lambda xs: all(1 <= abs(x) <= 2 for x in xs) and (all(x > 0 for x in xs) or all(x < 0 for x in xs))
         i = 0
@@ -421,11 +423,15 @@ def _progressions(song, warn):
                 i += 2
                 continue
             i += 1
+        # A lone connective run and a theme repeated in another section are both legitimate.
+        local = stairs[first:]
+        if len(local) >= 2 and sum(len(run) - 1 for _, run in local) * 2 >= len(seq) - 1:
+            concentrated.extend(local)
     if stairs:
-        s, run = stairs[0]
-        warn("progression-stepwise", f"{len(stairs)} chord runs climb or fall by step ({' '.join(c[3] for c in run)} in '{s['name']}'): "
-                                     "make the middle chord a fourth or fifth away, slide by a semitone (bII7-I, a passing dim7), "
-                                     "borrow bVI-bVII-I, or keep the chord and walk only the bass (slash chords)", level())
+        s, run = (concentrated or stairs)[0]
+        warn("progression-stepwise", f"{len(stairs)} stepwise chord-root run(s), e.g. {' '.join(c[3] for c in run)} in '{s['name']}'. "
+                                     "Keep purposeful connections. If repeated paths dominate, compare a different approach "
+                                     "to the same cadence under the unchanged tune.", level() if concentrated else "info")
 
     # root motion: leaning moves (fourths, fifths, tritones, a dominant falling a semitone) against seconds and thirds
     def lean(a, b):
@@ -439,11 +445,11 @@ def _progressions(song, warn):
         if len(pairs) >= 4 and not any(lean(a, b) for a, b in pairs):
             flat.append(s["name"])
     if flat:
-        warn("progression-small-moves", f"no fourth, fifth or tritone root move in {', '.join(repr(n) for n in flat)}: add a secondary "
-                                        "dominant or a circle-of-fifths run so the harmony leans somewhere", level())
+        warn("progression-small-moves", f"mostly short root moves in {', '.join(repr(n) for n in flat)}. "
+                                        "Compare destinations before changing a smooth bass line.", "info")
     elif total >= 10 and small / total >= .7:
-        warn("progression-small-moves", f"{small / total:.0%} of the root moves are seconds and thirds: give at least three moves in ten "
-                                        "a fourth, fifth or dominant pull", level())
+        warn("progression-small-moves", f"{small / total:.0%} of the root moves are seconds and thirds. "
+                                        "Check for repetitive phrasing without imposing an interval quota.", "info")
 
     # the same loop in sections of different kinds
     loops = {}
@@ -461,14 +467,14 @@ def _progressions(song, warn):
         kinds = {s["kind"] if s["kind"] != "other" else s["name"] for s in where}
         if len(kinds) >= 2:
             names = sorted({s["name"] for s in where}, key=[s["name"] for s in where].index)
-            warn("progression-same-loop", f"{', '.join(repr(n) for n in names)} turn the same chord loop ({' '.join(canon)}): give each "
-                                          "kind of section its own progression family", level())
+            warn("progression-same-loop", f"{', '.join(repr(n) for n in names)} share a loop ({' '.join(canon)}). "
+                                          "Keep an intentional return. Try varying just the answer or cadence.", level())
 
     # no chord outside the key
     changes = sum(len(seq) - 1 for _, seq in sections)
     if len(sections) >= 3 and changes >= 12 and all(diatonic(c[2], c[0]) for _, seq in sections for c in seq):
-        warn("progression-diatonic", f"{changes} chord changes and not one chord from outside the key: try a secondary dominant, a borrowed "
-                                     "iv or bVI, or a chromatic mediant in the chorus or bridge", level())
+        warn("progression-diatonic", f"All {changes} changes stay in key. Compare another diatonic path first "
+                                     "if contrasting phrases sound too similar.", "info")
 
     # stock progressions, counted from the relative major
     found = {}
@@ -484,8 +490,8 @@ def _progressions(song, warn):
     with_any = len({n for names in found.values() for n in names})
     for name, names in found.items():
         if len(names) >= 3 or (with_any * 2 >= len(scope) and len(names) >= 2):
-            warn("progression-cliche", f"the stock progression {name} turns up in {', '.join(repr(n) for n in names)}: keep it to one "
-                                       "section at most (or the borrowed one) and give the others another family", level())
+            warn("progression-cliche", f"the stock progression {name} turns up in {', '.join(repr(n) for n in names)}. "
+                                       "Check whether these are purposeful returns or interchangeable phrases.", level())
 
 
 def _major_tonic(key):

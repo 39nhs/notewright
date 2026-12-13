@@ -82,6 +82,30 @@ class Preferences(unittest.TestCase):
         meta["key"] = "C major pentatonic"
         self.assertEqual(taste.review(meta, "Solo")["skippedKeyRegions"], [[0, 4]])
 
+    def test_watch_counts_independent_uses_in_each_section(self):
+        self.command("taste", "add", "fixture", "--watch", "123", "--avoid", "432")
+        notes = [[i, .9, k, .8] for i, k in enumerate([60,62,64,60,62,64,60,62,64])]
+        meta = dict(key="C major", loop=12, barStarts=[0,3,6,9], sections=[
+            dict(name="A", beat=0), dict(name="A", beat=6)],
+            tracks=[dict(name="Solo", notes=notes, drums=False)])
+        a, b = taste.review(meta, "Solo")["usage"]
+        self.assertEqual((a["literal"], a["bars"], a["repeated"]), (2, [1,2], True))
+        self.assertEqual((b["literal"], b["sectionBeat"], b["repeated"]), (1, 6, False))
+        notes.insert(1, [.45, .17, 61, .65])
+        a, b = taste.review(meta, "Solo")["usage"]
+        self.assertEqual((a["literal"], a["reducedOnly"]), (1, 1))
+        meta["keys"] = [{"beat": 3, "key": "C major"}]
+        self.assertFalse(any(r["repeated"] for r in taste.review(meta, "Solo")["usage"]))
+
+    def test_overlapping_reductions_are_one_use(self):
+        self.command("taste", "add", "fixture", "--watch", "123")
+        notes = [[i, d, k, .7] for i, (d,k) in enumerate([(.9,60),(.2,60),(.9,62),(.9,64)])]
+        meta = dict(key="C major", loop=4, barStarts=[0],
+                    tracks=[dict(name="Solo", notes=notes, drums=False)])
+        r = taste.review(meta, "Solo")
+        self.assertGreater(len(r["matches"]), 1)
+        self.assertEqual((r["usage"][0]["literal"], r["usage"][0]["reducedOnly"]), (1, 0))
+
     def test_check_and_privacy(self):
         data = dict(title="Tiny fixture", key="D minor", bpm=87, meter=4, lead="Line",
                     instruments={"keys": "synth:organ"}, tracks={"Line": {"instrument": "keys"}},

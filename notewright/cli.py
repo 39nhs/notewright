@@ -755,7 +755,8 @@ def main(argv=None):
     feedback = actions.add_parser("add", help="append a listener's reaction to the private profile")
     feedback.add_argument("value", metavar="FEEDBACK")
     feedback.add_argument("--song", default="")
-    feedback.add_argument("--avoid", action="append", default=[], metavar="DEGREES")
+    feedback.add_argument("--watch", "--avoid", dest="avoid", action="append", default=[], metavar="DEGREES",
+                          help="review repetitions of a scale-degree figure (legacy alias: --avoid)")
     p = sub.add_parser("instruments", help="list / find / fetch / scan / add / synth / info / remove instruments")
     p.add_argument("action", choices=["list", "find", "fetch", "scan", "add", "synth", "info", "remove"])
     p.add_argument("terms", nargs="*")

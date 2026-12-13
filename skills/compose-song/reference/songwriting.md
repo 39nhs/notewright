@@ -157,7 +157,7 @@ Rules of thumb for this pop form:
 - **Pop tunes mostly move by small steps:** the average interval is 2.0–2.3 semitones, and two thirds of the notes sit within a
   5–7 semitone span. Leaps are rare and therefore heard: about one per line.
 - **Don't walk the scale.** Pop moves between two notes or repeats a note; more than four notes in one direction is a folk habit.
-- **After a leap, step back toward the middle** of the range (a leap that gets closer to the middle may continue).
+- A leap can recover by step, settle on a held note or continue toward the destination. Let the phrase decide.
 - **Common degrees:** 1 most, then 5; 1-2-3-5-6 (the pentatonic) carries the tune, 4 and 7 are rarer; in rock b7 outnumbers 7.
 - **Loose verse, tight chorus:** the verse may float on the pentatonic, the chorus lands on chord tones.
 - **Blue notes:** b3 and b7 over major chords.
@@ -203,8 +203,8 @@ bar line, each bar climbing the chord, nothing held. `check` measures exactly th
 - **Move the entry:** on 1, after 1, a pickup from the previous bar's beat 4, after two beats of rest. One spot for at most two
   of three lines in a section; verse and chorus favour different spots.
 - **Don't sweep the chord.** Climbing root-3rd-5th every bar is a guitar arpeggio. A voice stays on two or three neighbouring
-  notes and repeats notes (4.4); one leap per line (not per bar), on a stressed word, then a step back.
-  Don't add a leap in every bar just to silence `melody-small-intervals`: it means "about one per line".
+  notes and repeats notes (4.4). Reserve a leap for a meaningful accent if the line needs it. An entire phrase
+  can move by step. Never add jumps to satisfy `melody-small-intervals` or erase isolated scale fragments.
 - **Answer a shape with its opposite:** if the first line rises, the second falls or stays (a and a′). Not more than four bars
   in a row opening with the same contour.
 - **Hold line ends:** a line's last syllable and the hook's top note last 2 beats or more (1 s or more in slow songs), on an open
@@ -361,13 +361,17 @@ the voice did not grow.
 | `melody-verse-chorus-rhythm` (info) | verse and chorus enter at the same spot with the same note count and length | 1.2, 4.6 |
 | `bass-roots-only` | 85 % of the bass is the root at one length | 5.1 |
 | `harmony-rhythm-flat` | every chord lasts the same | [styles.md](styles.md#7-harmony-families) |
-| `progression-*` | stepwise runs, no leaning root moves, the same loop everywhere, nothing outside the key, stock progressions | [styles.md](styles.md#7-harmony-families) |
+| `progression-*` | repeated stepwise root runs covering at least half a section's changes, shared loops or recurring stock phrases. Isolated runs, short root moves and diatonic writing are informational | [styles.md](styles.md#7-harmony-families) |
 | `drums-loop`, `drums-one-groove`, `drums-no-fills`, `drums-flat` | one drum bar for a section, one groove for the song, no fills at section changes, one velocity | [styles.md](styles.md#8-drums-per-section) |
 | `guitar-all-down` | strums with no upstroke | 5.2 |
 
 ### Broken-chord review
 
-Minimize extended arpeggio repetition in every genre. Use a short run to lead somewhere, then let it end.
+Identify the repeated layer before editing. A stepwise tune can sit over changing chords. A new progression
+can still sound mechanical if the accompaniment keeps tracing the same chord roles. Hold the melody and chords
+constant first and compare a sustained bass, two-note responses or silence at the busy spot. If the route to
+the cadence also repeats too often, use [phrase alternatives](styles.md#74-phrase-alternatives).
+Keep a brief sweep that leads somewhere. Avoid filling every gap.
 When the brief explicitly calls for a persistent ostinato, preserve the requested pulse and plan its entrances,
 breaks and returns around the phrases.
 

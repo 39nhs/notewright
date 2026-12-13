@@ -219,16 +219,15 @@ sound on its own track and keep the hats; see [mixing.md](mixing.md#dont-darken-
 
 ## 7. Harmony families
 
-For sections the reference does not fix, and songs without a reference. Design harmony by **how far the roots move**, **where
-it leaves the key** and **a different family per section**, not by chord names alone: renaming chords keeps the sound. Numbers
-below are roots counted from the key's tonic (in C major `1-2-5` = C–Dm–G); minor keys and modes are also counted from their
-relative major (A minor's i–VI–III–VII = C major's 6-4-1-5).
+For sections the reference leaves open, map where a phrase rests, how the bass moves and what the tune holds.
+Specify whether numbers describe melody degrees, chord roots or the sounding bass. For example, C–D–E in C major
+can sing over one C chord, a change from Am to C, or C–Dm–Em. An inversion can change only the bass.
+The stock loop checker counts minor-key chords from the relative major. Personal melody checks use the local key.
 
-For **rapid changes or reharmonization**, use [rapid-harmony.md](rapid-harmony.md) and `draw --rapid`.
-Combine families within a phrase. Keep a melody note through several changes and check voice leading into the landing.
-The family rotation and root budgets below are diagnostics for this use. The request and the musical line come first.
+For variety or reharmonization start with [phrase alternatives](#74-phrase-alternatives). Reserve
+[rapid harmony](rapid-harmony.md) and `draw --rapid` for explicitly faster harmonic rhythm.
 
-### 7.1 Families: pick one per section
+### 7.1 Families to try
 
 Examples in C major are format samples: change the target chord, lengths and key.
 
@@ -259,46 +258,45 @@ Examples in C major are format samples: change the target chord, lengths and key
 | **Third** | minor or major third up or down | a change of colour (dramatic as a chromatic mediant) |
 | **Second** | tone or semitone up or down | a slide; inside the key in a row it becomes a staircase |
 
-1. **Seconds and thirds under 70 % of the song's root moves** (more than three leaning moves in ten). Families A, B, C, F and G lean.
-2. **A section with four or more changes has at least one lean.** Alternating thirds and seconds only (C–Am–G–Em–F–Dm…) is the
-   "third down, then a step" sound.
-3. **No three key chords stepping the same way** (1-2-3, 3-2-1, 4-5-6, 6-5-4, 5-4-3), and no four of any colour (b6-b7-1-2).
-   To move by step: slide by a semitone (bII7–I, #iv°7–V, a passing dim7), borrow (bVI–bVII–I), or keep the chord and walk only
-   the bass (slash chords).
-4. **Write each section's progression and root moves in the plan:** `chorus: I VI7 ii7 V7 | bVI bVII I — ↓3 ↑4 ↑4 ↑4 | ↑2 ↑2`.
+1. Root-motion counts describe the draft. Smooth seconds, thirds and repeated roots can support a strong line.
+2. When phrases sound interchangeable, try changing one destination or its approach. There is no required
+   percentage of leaps or chromatic chords.
+3. A rising 1–2–3, falling 4–3–2 or linked 1–2–3–4–3–2 can be a connection, hook or cadence. Compare
+   its position in successive phrases. Keep deliberate returns. Avoid replacing steps with automatic chord sweeps.
+4. Map chord roots and sounding bass separately. Compare both to the melody and the accompaniment rhythm.
 
 ### 7.3 What `check` reports
 
 | Check | When | Fix |
 |---|---|---|
-| `progression-stepwise` | three key chords (or four of any colour) step the same way; passing dims, bVI–bVII–I and slash-chord bass walks excepted | 7.2 rule 3 |
-| `progression-small-moves` | a section of 4+ changes without a lean, or 70 % of 10+ song moves are seconds and thirds | 7.2 rules 1–2 |
-| `progression-same-loop` | sections of different kinds (verse and chorus) turn the same loop (a rotation counts; intro and outro excepted) | a family per section |
-| `progression-diatonic` | 3+ sections with chords, 12+ changes, not one chord outside the key | B, C, D, E, F or L in the chorus or bridge |
-| `progression-cliche` | a stock loop in 3+ sections, or stock loops in half the sections and this one in 2+ | one section at most |
-| `harmony-rhythm-flat` | 16+ chords, all the same length | 7.4 rule 3 |
+| `progression-stepwise` | three diatonic roots or four roots of any colour moving by step in one direction, with passing-diminished and short bVI–bVII–I exceptions. Warn when at least two runs cover at least half the transitions in one original section, otherwise info | compare phrase endings |
+| `progression-small-moves` | 4+ changes without a lean or 70 % small moves across at least 10 root moves, info only | listen for a destination |
+| `progression-same-loop` | different section kinds share a loop or rotation | keep a deliberate return, vary a contrasting answer |
+| `progression-diatonic` | at least 3 sections and 12 changes all in key, info only | stay in key when it fits |
+| `progression-cliche` | stock figure across several sections | check its role in each one |
+| `harmony-rhythm-flat` | 16+ chords, all the same length | consider a longer arrival if the line needs it |
 
 Stock loops counted: 1-2-5 (2-5-1 as a cadence is not), 4-3, 3-2, 4-5-3-6, 1-5-6-4 (any rotation, so 6-4-1-5 too), 1-6-4-5.
 They are not bad sounds; they are bad when every song and every section comes back to them. Borrowed sections
 (`reference.borrowed`) report these as info.
 
-### 7.4 Per section: the order
+### 7.4 Phrase alternatives
 
-1. **A harmony map first:** a family per section, never the same family in two sections in a row, and not the previous song's
-   combination. (Format sample: verse = H pedal + J vamp, pre = A circle of fifths speeding up, chorus = B secondary dominants +
-   D borrowed iv, bridge = E chromatic mediant + L key change, last chorus = G deceptive cadence once.)
-2. **Place the chords outside the key:** bar 3–4 of the chorus, line ends, the bridge's first bar. Colourful genres (anime,
-   J-pop, game, city pop, jazz) want two or more per chorus; plain genres (rock, punk, folk, blues) still change the loop between
-   sections (punk's I–IV–V for that section only; blues uses substitutions inside the 12 bars: quick IV7, #iv°7, VI7–II7–V7).
-3. **Harmonic rhythm per section:** not one chord per bar throughout. Mix bars of two chords, chords held two bars, faster
-   chords at the end of a chorus, a chord pushed half a beat early. In generators `:n` makes a chord *longer* (`I:2`); for
-   faster chords lower `per` or use fractions (`V:0.5 I7:0.5`).
-4. **Check the budget (7.2).**
-5. **Assign colour notes** to the tune or an inner voice. Keep the hook recognisable over quick changes.
-6. **Comping rhythm and voicing change per section:** long chords (pad), open voicing, syncopated comping, arpeggio, rests (a
-   bar of silence, a break); two chord instruments with different rhythms in one section; 7ths and 9ths, inversions moving by
-   the nearest step, high chords over a low root.
-7. **Do not move a whole progression from a song** except as the reference's borrowed passage (section 0).
+1. Keep a baseline of four or eight bars. Freeze the tune, pulse, ensemble and phrase length. Play the melody,
+   bass and accompaniment separately. Without audio, line up the actual pitches and durations by beat. Mark the
+   strong notes, bass path, arrival and places where an answer can breathe.
+2. For arpeggio fatigue, compare held notes, paired voices or silence **on the same chords**. A broken chord is
+   a texture. Substituting new roots alone can keep the unwanted figure intact.
+3. For harmonic variety, sketch at least two alternatives to the baseline under the same tune at the same pace.
+   Try a common tone over another bass and a different approach to the cadence. Consider a pedal, inversions,
+   diatonic substitutes, a delayed resolution or a borrowed chord. Include at least one genuine change of root
+   path or harmonic function. Renaming extensions or rotating the same loop is insufficient.
+4. Compare sustained notes against the new bass, resolution of dissonances, hand reach and ensemble identity.
+   For requested examples render the same passage at matched level, label the choices and list the chords.
+5. Keep the clearest version. A recurring theme can keep its harmony. A new answer or final chord may provide
+   enough contrast. Leave room for a long arrival. Write the changes into the actual notes and chord map, then
+   check both. Save rapid changes for a deliberate accent unless requested throughout.
+6. Do not move a whole progression from a song except as the reference's borrowed passage (section 0).
 
 ## 8. Drums per section
 

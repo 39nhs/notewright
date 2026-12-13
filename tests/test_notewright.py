@@ -1647,7 +1647,7 @@ class Craft(unittest.TestCase):
         data = self.band(["verse", "chorus", "bridge"], chords="C Dm Em F")
         _, found = self.craft(data)
         self.assertEqual(found["progression-stepwise"], "warn")
-        self.assertEqual(found["progression-diatonic"], "warn")
+        self.assertEqual(found["progression-diatonic"], "info")
         _, found = self.craft(dict(data, reference={"song": "Some Song - Someone", "borrowed": ["verse", "chorus", "bridge"]}))
         self.assertEqual(found["progression-stepwise"], "info")             # the reference's own progression stays as it is
         _, found = self.craft(dict(data, reference="Some Song - Someone"))
@@ -1657,6 +1657,18 @@ class Craft(unittest.TestCase):
         # bVI-bVII-i in a minor key is not a staircase
         _, found = self.craft(dict(self.band(["verse", "chorus", "bridge"], chords="Am F G Am"), key="A minor"))
         self.assertNotIn("progression-stepwise", found)
+
+    def test_stepwise_motion_is_contextual(self):
+        for chords in ("C Dm Em C F G C G", "F Em Dm G C Am G C"):
+            _, found = self.craft(self.band(["verse", "verse2"], chords=chords))
+            self.assertEqual(found["progression-stepwise"], "info")
+        # Two short climbs among many unrelated changes do not dominate.
+        data = self.band(["verse"], chords="C Dm Em G C Dm Em G C F C G")
+        data["sections"][0]["bars"] = 12
+        self.assertEqual(self.craft(data)[1]["progression-stepwise"], "info")
+        # A short figure rolled through most of one section warrants review.
+        data = self.band(["verse"], chords="C Dm Em C Dm Em G C")
+        self.assertEqual(self.craft(data)[1]["progression-stepwise"], "warn")
 
     def test_lead_and_reference_keys(self):
         music, _ = self.craft(dict(self.band(["verse"]), lead="keys"))
