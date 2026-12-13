@@ -34,7 +34,8 @@ ALIASES = {
 NAMES = ['bells', 'lead', 'guitar', 'piano rh', 'piano lh', 'bass', 'drums', 'pad', 'blip', 'drop']
 STRAIGHT = [0, .25, .5, .75]
 LIMITS = {'gain_db': (-24, 12), 'pan': (-1, 1), 'send': (0, 1), 'gate': (.1, 2),
-          'low_db': (-6, 6), 'high_db': (-6, 6), 'spread': (0, 2)}
+          'low_db': (-6, 6), 'high_db': (-6, 6), 'spread': (0, 2),
+          'partials': (.2, 3), 'detune': (0, 2), 'noise': (.1, 3), 'attack_ms': (0, 100), 'damping': (0, 15)}
 
 
 def read(path):
@@ -157,6 +158,21 @@ def plan(notes, song, profile, mapping):
     return events, round((141.53725 if exact else last + 4) * sr)
 
 
+def voice_note(role, tag, cell, pitch, duration, rng, values):
+    """Shared by the renderer and the timbre fitter, before stereo placement and room sends."""
+    t = {7: 1, 8: 1, 9: 5}.get(role, role)
+    if t == 6:
+        z = drum(pitch, tag, cell, rng, values.get('noise', 1))
+    else:
+        z = tone(t, tag, pitch, duration * values.get('gate', 1),
+                 values.get('partials', 1), values.get('detune', 1))
+    if values.get('attack_ms'):
+        z *= 1 - np.exp(-np.arange(len(z)) * (1000 / sr / values['attack_ms']))
+    if values.get('damping'):
+        z *= np.exp(-np.arange(len(z)) * (values['damping'] / sr))
+    return z
+
+
 def synthesize(events, total, mix):
     settings = list(controls(mix, {e[0] for e in events}))
     used = set()
@@ -170,7 +186,7 @@ def synthesize(events, total, mix):
                 values.update(change)
                 used.add(i)
         t = {7: 1, 8: 1, 9: 5}.get(role, role)
-        z = drum(pitch, tag, cell, rng) if t == 6 else tone(t, tag, pitch, duration * values.get('gate', 1))
+        z = voice_note(role, tag, cell, pitch, duration, rng, values)
         if t in (2, 5) and cell % 4:
             z *= .89
         if t == 2 and cell % 6 == 0:
