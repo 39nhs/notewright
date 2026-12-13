@@ -80,6 +80,8 @@ Every command prints JSON. Data (instrument downloads, catalog, renderer build) 
    format samples, not defaults. Format: [reference/spec.md](reference/spec.md).
    Songwriting order and craft: [reference/songwriting.md](reference/songwriting.md); harmony families, drums per section and
    genres: [reference/styles.md](reference/styles.md); format details: [reference/composition.md](reference/composition.md).
+   **Minimize repetitive arpeggios.** Avoid looping a broken chord under every bar or tracing each change in the
+   melody. Give a run a specific destination and a stopping point. Leave space for the answer.
    Write melodies, hooks, bass lines and fills yourself, phrase by phrase, starting with the defining gesture. Generate only
    accompaniment from the chords (`{"chords": "<your progression>", "as": "bass"}`, `{"groove": "<style>"}`) and use
    `cycle` for polymeter. Name the tune's track in `"lead"` and any borrowed sections in `"reference"`.
@@ -92,6 +94,8 @@ Every command prints JSON. Data (instrument downloads, catalog, renderer build) 
    notes, melody against the chords, ranges) and `notes`/`stats` (kick-bass alignment, sections that repeat exactly, notes per
    bar, polymeter landing points). Fix errors and every `music.issues` entry you did not intend, then re-check. An error comes
    with an `example` of the right notation.
+   **Check for repeated arpeggios** in the actual notes of the lead, answers and accompaniment, including generated
+   parts. Use the [broken-chord review](reference/songwriting.md#broken-chord-review) even when tasteReview is clear.
    **Personal checks:** review `music.tasteReview` when present. Inspect the flagged bars and main-note contour.
    If a melody was rejected, compare against that draft and write a new hook and answers before reharmonizing.
    **Measure the craft:** `music.shape` is one row per section (accompaniment onsets per bar, parts, velocity, the lead's range,

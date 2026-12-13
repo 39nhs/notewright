@@ -270,7 +270,7 @@ the voice did not grow.
   octave so the tune has room.
 - **String countermelody:** a few long notes while the voice is busy, moving when it is sparse; the top voice moves by step.
 - **Running into a chorus:** eight 16ths up an octave in two beats, optionally doubled a sixth below.
-- **A static pad needs motion:** pulse it or break it into an arpeggio. Octave doubling only for big moments.
+- A pad can hold still. For movement try one shifting inner voice, a swell or a cut to silence. Save octaves for big moments.
 
 ### 5.4 Countermelody and fills
 
@@ -364,6 +364,25 @@ the voice did not grow.
 | `progression-*` | stepwise runs, no leaning root moves, the same loop everywhere, nothing outside the key, stock progressions | [styles.md](styles.md#7-harmony-families) |
 | `drums-loop`, `drums-one-groove`, `drums-no-fills`, `drums-flat` | one drum bar for a section, one groove for the song, no fills at section changes, one velocity | [styles.md](styles.md#8-drums-per-section) |
 | `guitar-all-down` | strums with no upstroke | 5.2 |
+
+### Broken-chord review
+
+Minimize extended arpeggio repetition in every genre. Use a short run to lead somewhere, then let it end.
+When the brief explicitly calls for a persistent ostinato, preserve the requested pulse and plan its entrances,
+breaks and returns around the phrases.
+
+1. Inspect the rendered MIDI or expanded note events. Read the lead, replies, left hand, bass and generated parts
+   separately and then together. If listening is unavailable, group attacks by beat and mark their chord roles,
+   register and gaps. Look across bar lines and at the loop seam.
+2. Compare consecutive cycles. A root–fifth–tenth sweep under successive chords, a perpetual up/down figure or
+   a repeated broken triad can sound identical after transposition, an octave swap, a new instrument, a grace note
+   or slight timing edits. Count the same gesture split between hands as one pattern. Distinguish a simultaneous
+   chord, a single rolled accent and a rhythmic pedal from a chain of arpeggios.
+3. When the next pass is predictable, try deleting it first. Keep a bass note ringing under a moving inner voice,
+   place a short offbeat chord, or allow the phrase to breathe. Change the musical role or the destination.
+   Avoid substituting a scale run or rotating through a fixed menu of fills. Keep approved drums and bass intact.
+4. Recheck the changed bars with the lead and in isolation. For a repetition complaint, note the bars and what
+   replaced the loop. A clean scale-degree report cannot establish that the accompaniment passed this review.
 
 ## 8. Writing it in the spec
 
