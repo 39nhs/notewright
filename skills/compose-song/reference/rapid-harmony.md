@@ -45,6 +45,9 @@ provides diagnostics. A chromatic line, pedal or linked dominants can span secti
   notes, check for an exposed minor ninth on a strong beat and plan the resolution of any intentional rub.
 - A single chromatic line can use repeated attacks in one register. Do not force a new syllable, drum hit, bass attack
   or rising arpeggio on every change. Leave room for anticipation across bar lines.
+- When chords move quickly, connect them with held common tones and small inner-voice changes. Check whether
+  the hands or instruments together still spell one looping broken chord. Apply the
+  [broken-chord review](songwriting.md#broken-chord-review) before rendering.
 - For melody complaints, inspect both the lead and answers. Mark repeated runs of three adjacent scale steps in one
   direction and streams of chord tones. Rewrite the phrase around a repeated pitch, rest or longer arrival where needed.
   These are listening prompts, not a ban on passing notes. Preserve effective rhythm parts.

@@ -376,9 +376,11 @@ borrowed section.
 - Don't hold them as pads: chop them (3+3+2 or syncopated `rhythm`, `step` 0.25) and swell each beat with `volume` automation or
   an `lfo` modulator on `volume`.
 
-**Tune:** an instrumental lead, so wider than a vocal (4.4 of songwriting.md): octave leaps, grace notes, 16th arpeggios. Motifs
-of 1–2 bars; a bell or chip lead speaks, the piano or arpeggio answers in the gaps. Sequence the motif and change the fourth
-time; no 7-1-2 circling or 3-2-1 landings. **Piano runs:** 16th or 32nd scale or arpeggio runs in the rests, velocity per note.
+**Tune:** an instrumental lead can span a wider range than a voice (4.4 of songwriting.md). Choose a defining
+gesture, then let some gaps stay empty. A reply might sustain a common tone into the next chord or land late on a
+single accent. Avoid routine 7-1-2 circles and 3-2-1 landings. Reserve fast piano runs for a particular arrival.
+Across all style examples, treat an arpeggio as an optional color. Avoid a continuous pattern that follows every
+chord, even in chip, ambient and folk arrangements. See [broken-chord review](songwriting.md#broken-chord-review).
 
 **Drums (16 steps):**
 
