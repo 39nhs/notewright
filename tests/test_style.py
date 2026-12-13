@@ -38,6 +38,31 @@ class StyleTests(unittest.TestCase):
         invoke("draw", "--avoid", "v1-000006", ok=False)
         invoke("draw", *flags, "--avoid", rows[0]["code"], ok=False)
 
+    def test_rapid(self):
+        args = ("draw", "--seed", 15, "--lock", "hook", "--lock", "pulse")
+        ordinary = invoke(*args)
+        rapid = invoke(*args, "--rapid")
+        self.assertTrue(rapid["rapid"])
+        self.assertEqual(rapid, invoke(*args, "--rapid"))
+        self.assertEqual(len({r["harmony"] for r in rapid["directions"]}), 3)
+        for old, new in zip(ordinary["directions"], rapid["directions"]):
+            self.assertNotEqual(old.pop("harmony"), new.pop("harmony"))
+            self.assertEqual(old, new)
+        invoke(*args, "--rapid", "--lock", "harmony", ok=False)
+
+    def test_harmony(self):
+        phrase = "Eb Ebaug Eb6 Eb7 | Abmaj7:2 Gm7b5 C7b9 | Fm9:2 Bb7:2 | Ebmaj9:4"
+        result = invoke("harmony", phrase, "--per", 1, "--beats", 16)
+        self.assertTrue(result["fits"])
+        self.assertEqual((result["sonorityEvents"], result["rootEvents"]), (10, 7))
+        self.assertEqual(set(result["slots"][1]["shared"]), {"Eb", "G"})
+        other = invoke("harmony", "I C/E C/E - G7:0.5", "--key", "C major", "--per", 2, "--beats", 8)
+        self.assertFalse(other["fits"])
+        self.assertEqual(other["remaining"], -1)
+        self.assertEqual((other["sonorityEvents"], other["bassOnlyChanges"]), (2, 1))
+        for chord, per in [("C", "nan"), ("C", -1), ("Q", 1)]:
+            invoke("harmony", chord, "--per", per, "--beats", 4, ok=False)
+
     def test_midi(self):
         # Synthetic interval and onset fixtures, independent of the synth and renderer.
         def fixture(path, bpm, transpose, offset, ticks):

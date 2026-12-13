@@ -66,7 +66,7 @@ For a rising pop arrangement:
 | 2. Plan | the plan table: sections, bars, energy, roles, register, harmonic rhythm | 3 |
 | 3. Hook | three treatments of the central idea → pick one | 4.1 |
 | 4. Tune | defining phrase → related phrases and transitions, with words where applicable | 4 |
-| 5. Harmony | a progression family and harmonic rhythm per section | [styles.md](styles.md#7-harmony-families) |
+| 5. Harmony | map guide tones and chord durations under the hook | [styles.md](styles.md#7-harmony-families), [fast changes](rapid-harmony.md) |
 | 6. Parts | bass, two guitars or two keys, pads, countermelody, drums | 5 |
 | 7. Links | fills, stops, builds, drop-outs | 6 |
 | 8. Count | the beats of every bar | 7 |
@@ -164,8 +164,9 @@ Rules of thumb for this pop form:
 - **An appoggiatura** (a non-chord note on the strong beat resolving by step to a chord tone) is the most moving device;
   about once a line.
 - **Line ends:** about 35 % of line ends are on 1, but only about 20 % of notes inside lines. Don't repeat the same 3-2-1 landing.
-- **Over a chord outside the key, sing its colour notes** (its 3rd, 7th or 9th: b6 over a borrowed iv, #1 over VI7), or the
-  colour stays in the accompaniment.
+- **Over a chord outside the key**, give a colour note to the tune when it improves the phrase. In fast harmony let
+  inner voices carry most changes. Check for the same three-note scale runs and broken triads in both lead and answers.
+  If the hook just outlines each chord, hold or repeat a single note over the change and vary where the phrase breathes.
 - **Register:** the centre rises verse → pre → chorus; the chorus may start high and long. (Common rule of thumb: verse within
   9 semitones, chorus centre 3–5 semitones higher, the whole song 14–18 semitones.)
 

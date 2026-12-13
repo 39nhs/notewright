@@ -1,6 +1,7 @@
-"""Draw contrasting writing prompts or compare two named MIDI lines. No persistent history."""
+"""Draw writing prompts, inspect chord timing or compare MIDI lines. No persistent history."""
 import argparse
 import json
+import math
 from pathlib import Path
 import random
 import secrets
@@ -61,10 +62,23 @@ AXES = {
 }
 
 
-def draw(seed, locked, avoid):
+# Alternative treatments indexed by the same harmony digit. Preserve the v1 draw and its other axes.
+RAPID = (
+    "hold a pedal, move a chromatic inner line through four sonorities, release to a new bass",
+    "compress a circle of applied dominants into the turnaround, then hold the arrival",
+    "keep the hook still over a descending bass, alternating inversions and passing diminished chords",
+    "interrupt the cadence with a deceptive landing, then use a secondary ii-V back to the target",
+    "pivot on a shared melody note, tonicize a distant chord and return by a substitute dominant",
+    "turn a major IV into minor iv, thread a backdoor dominant under the sustained hook and resolve",
+)
+
+
+def draw(seed, locked, avoid, rapid=False):
     rng = random.Random(seed)
     rows = [{"code": "v1-"} for _ in range(3)]
     for i, (axis, choices) in enumerate(AXES.items()):
+        if rapid and axis == "harmony":
+            choices = RAPID
         used = {code[3 + i] for code in avoid}
         available = [str(j) for j in range(len(choices)) if str(j) not in used]
         digits = ["x"] * 3 if axis in locked else rng.sample(available, 3)
@@ -72,7 +86,38 @@ def draw(seed, locked, avoid):
             row["code"] += digit
             if digit != "x":
                 row[axis] = choices[int(digit)]
-    return {"seed": seed, "locked": locked, "avoid": avoid, "directions": rows}
+    result = {"seed": seed, "locked": locked, "avoid": avoid, "directions": rows}
+    if rapid:
+        result["rapid"] = True
+    return result
+
+
+def harmony(text, key, per, beats):
+    """Time one written phrase. Count inversions separately from changes of upper harmony."""
+    from notewright import theory
+    if not all(math.isfinite(v) and v > 0 for v in (per, beats)):
+        raise ValueError("per and beats must be finite positive quarter-note counts")
+    steps = theory.progression(text, theory.Key.parse(key) if key else None, per)
+    names = theory.PITCH_NAMES
+    rows = []
+    previous = None
+    roots = changes = inversions = 0
+    for chord, at, duration in steps:
+        pitches = set(chord.pitch_classes)
+        common = sorted(pitches & set(previous.pitch_classes)) if previous else []
+        if previous is None or pitches != set(previous.pitch_classes):
+            changes += 1
+        elif chord.bass != previous.bass:
+            inversions += 1
+        if previous is None or chord.root != previous.root:
+            roots += 1
+        rows.append({"at": at, "length": duration, "chord": str(chord), "bass": names[chord.bass],
+                     "tones": [names[n] for n in sorted(pitches)], "shared": [names[n] for n in common]})
+        previous = chord
+    length = rows[-1]["at"] + rows[-1]["length"]
+    return {"beats": length, "fits": math.isclose(length, beats, abs_tol=1e-7),
+            "remaining": round(beats - length, 7), "sonorityEvents": changes, "rootEvents": roots,
+            "bassOnlyChanges": inversions, "slots": rows}
 
 
 def line(path, name):
@@ -113,6 +158,12 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     draft = commands.add_parser("draw")
     draft.add_argument("--seed", type=int)
+    draft.add_argument("--rapid", action="store_true", help="use rapid reharmonization ideas on the harmony axis")
+    chart = commands.add_parser("harmony", help="inspect a chord string before writing the parts")
+    chart.add_argument("progression")
+    chart.add_argument("--per", type=float, required=True, help="quarter notes per slot")
+    chart.add_argument("--beats", type=float, required=True, help="intended phrase length in quarter notes")
+    chart.add_argument("--key", help="tonic and mode for numerals")
     draft.add_argument("--lock", action="append", choices=AXES, default=[])
     draft.add_argument("--avoid", action="append", default=[], metavar="CODE")
     check = commands.add_parser("compare")
@@ -128,7 +179,15 @@ def main():
                 draft.error("expected a v1 code from draw")
         if set(args.lock) == set(AXES):
             draft.error("all axes fixed: follow the brief directly")
-        report = draw(secrets.randbits(32) if args.seed is None else args.seed, args.lock, args.avoid)
+        if args.rapid and "harmony" in args.lock:
+            draft.error("rapid reharmonization requires an open harmony axis")
+        report = draw(secrets.randbits(32) if args.seed is None else args.seed, args.lock, args.avoid, args.rapid)
+    elif args.command == "harmony":
+        sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+        try:
+            report = harmony(args.progression, args.key, args.per, args.beats)
+        except ValueError as exc:
+            chart.error(str(exc))
     else:
         sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
         try:

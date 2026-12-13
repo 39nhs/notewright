@@ -224,6 +224,10 @@ it leaves the key** and **a different family per section**, not by chord names a
 below are roots counted from the key's tonic (in C major `1-2-5` = C–Dm–G); minor keys and modes are also counted from their
 relative major (A minor's i–VI–III–VII = C major's 6-4-1-5).
 
+For **rapid changes or reharmonization**, use [rapid-harmony.md](rapid-harmony.md) and `draw --rapid`.
+Combine families within a phrase. Keep a melody note through several changes and check voice leading into the landing.
+The family rotation and root budgets below are diagnostics for this use. The request and the musical line come first.
+
 ### 7.1 Families: pick one per section
 
 Examples in C major are format samples: change the target chord, lengths and key.
@@ -290,7 +294,7 @@ They are not bad sounds; they are bad when every song and every section comes ba
    chords at the end of a chorus, a chord pushed half a beat early. In generators `:n` makes a chord *longer* (`I:2`); for
    faster chords lower `per` or use fractions (`V:0.5 I7:0.5`).
 4. **Check the budget (7.2).**
-5. **The tune sings the outside chords' colour notes** ([songwriting.md](songwriting.md#44-notes)).
+5. **Assign colour notes** to the tune or an inner voice. Keep the hook recognisable over quick changes.
 6. **Comping rhythm and voicing change per section:** long chords (pad), open voicing, syncopated comping, arpeggio, rests (a
    bar of silence, a break); two chord instruments with different rhythms in one section; 7ths and 9ths, inversions moving by
    the nearest step, high chords over a low root.
@@ -471,6 +475,7 @@ Read styles.md 0 and 0.4. Preserve the brief and any requested reference traits.
 choose one by fit and contrast with recent songs, and record it. Keep the existing direction on revisions.
 Follow songwriting.md. Plan sections, bars, energy, roles, register, entry and harmonic rhythm before writing notes.
 Try three rhythms for the central idea. Write phrases by hand. Give each part a job and each return a reason.
+For rapid changes use rapid-harmony.md. Keep the hook steady and time the moving harmony before arranging it.
 Use the rising pop chorus, held syllables and busy final return only where they fit. Keep loops seamless.
 Count beats, run check, compare music.shape with the plan and recent songs, and investigate craft warnings.
 Compare corresponding MIDI lines when available. Fix unintended repetition and recheck up to three times.
