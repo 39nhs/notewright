@@ -76,6 +76,7 @@ def brief(full=False):
     if not entries and not state.get("source"):
         return {"status": "off"}
     out = {"status": "local", "recent": list(reversed(entries if full else entries[-8:])),
+           "patternPolicy": "review repetition in context; isolated matches are allowed by default",
            "avoid": sorted({x for e in entries for x in e.get("avoid", [])})}
     if state.get("source"):
         try:
@@ -127,6 +128,30 @@ def _matches(notes, patterns, starts):
                     pos = digits.find(pattern, pos + 1)
 
 
+def _usage(matches, sections):
+    """One independent count per figure, voice, key region and section entry.
+
+    Different reductions can describe the same attacks. Prefer a literal match
+    to its overlapping reductions. Never add counts across nested patterns.
+    """
+    groups = {}
+    for m in matches:
+        i = bisect.bisect_right([s["beat"] for s in sections], m["beats"][0] + .08) - 1
+        groups.setdefault((i, m["degrees"]), []).append(m)
+    for (i, degrees), hits in groups.items():
+        chosen = []
+        for hit in sorted(hits, key=lambda m: (bool(m["minimumBeats"] or m["collapsedRepeats"]), m["beats"][-1])):
+            lo, hi = hit["beats"][0], hit["beats"][-1]
+            if all(hi < m["beats"][0] or lo > m["beats"][-1] for m in chosen):
+                chosen.append(hit)
+        chosen.sort(key=lambda m: m["beats"][0])
+        literal = sum(not (m["minimumBeats"] or m["collapsedRepeats"]) for m in chosen)
+        yield dict(section=sections[i]["name"] if i >= 0 else None,
+                   sectionBeat=sections[i]["beat"] if i >= 0 else 0,
+                   degrees=degrees, literal=literal, reducedOnly=len(chosen) - literal,
+                   bars=[m["fromBar"] for m in chosen], repeated=len(chosen) > 1)
+
+
 def review(meta, lead):
     """Return musical evidence only. Never echo the source path or the listener's words in check/render."""
     try:
@@ -139,7 +164,8 @@ def review(meta, lead):
     changes = [(0, meta.get("key"))] + [(c["beat"], c["key"]) for c in meta.get("keys", [])]
     changes.sort(key=lambda x: x[0])
     starts = meta["barStarts"]
-    result = {"checked": [], "matches": [], "skippedKeyRegions": []}
+    result = {"checked": [], "matches": [], "skippedKeyRegions": [], "usage": [],
+              "policy": "review repeated figures in context; no zero-match target"}
     for (a, key), end in zip(changes, [b for b, _ in changes[1:]] + [meta["loop"]]):
         if end <= a:
             continue
@@ -158,6 +184,8 @@ def review(meta, lead):
                 continue
             if track["name"] not in result["checked"]:
                 result["checked"].append(track["name"])
-            for match in _matches(line, patterns, starts):
-                result["matches"].append(dict(match, track=track["name"], key=key))
+            hits = list(_matches(line, patterns, starts))
+            result["matches"].extend(dict(m, track=track["name"], key=key) for m in hits)
+            for row in _usage(hits, meta.get("sections", [])):
+                result["usage"].append(dict(row, track=track["name"], key=key, keyBeat=a))
     return result

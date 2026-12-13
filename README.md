@@ -138,7 +138,7 @@ python3 notewright.py listen take.wav --bars 9-12         # 9-12마디 확대: �
 
 ```
 python notewright.py taste link "owner-taste.md"
-python notewright.py taste add "선율의 같은 끝맺음이 반복됨" --song "곡 이름" --avoid 321
+python notewright.py taste add "선율의 같은 끝맺음이 반복됨" --song "곡 이름" --watch 321
 python notewright.py taste show
 python notewright.py taste unlink
 ```
@@ -148,7 +148,10 @@ python notewright.py taste unlink
 개인 기록이 들어가므로 공개 로그에 올리지 마세요. 연결 원본은 읽기 전용이며 `add`는 이 컴퓨터의 개인 기록에만 추가합니다.
 `unlink`는 원본과 로컬 평가를 보존하고 외부 파일 연결을 끊습니다. `NOTEWRIGHT_HOME`마다 구성이 독립적입니다.
 
-`--avoid`로 지정한 계이름 숫자열은 `check`와 `render`의 `music.tasteReview`에서 실제 음과 짧은 음을 덜어낸 선율로 검사합니다.
+`--watch`와 이전 이름 `--avoid`는 음형의 반복을 살펴봅니다. `music.tasteReview.usage`에서 구간과 성부별로
+실제 음과 축약한 선율을 구분합니다. 한 번 나온 순차 진행을 지우거나 검사 결과를 0으로 맞출 필요가 없습니다.
+[화성 다변화 지침](skills/compose-song/reference/styles.md#74-phrase-alternatives)은 같은 선율과 박자 위에서
+여러 진행을 비교하고, 코드가 바뀌어도 분산화음 반주가 계속 같은 모양인지 점검합니다.
 [사용 범위와 한계](skills/compose-song/reference/taste.md)를 참고하세요.
 
 ### 한 소절 안에서 화성이 빠르게 바뀌는 곡

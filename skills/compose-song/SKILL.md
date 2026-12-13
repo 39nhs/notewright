@@ -51,7 +51,12 @@ Every command prints JSON. Data (instrument downloads, catalog, renderer build) 
    **New compositions:** follow [styles.md](reference/styles.md#0-start-from-a-reference). Keep the user's constraints and
    chosen reference traits. For open briefs use a style card or design one. For covers, corrections, re-renders and revisions
    preserve the source and the approved plan unless the user requests a new direction.
-   **Rapid harmony** (화성이 휙휙 바뀌는 곡, 코드가 많은 J-pop, 난잡한 화성, reharmonization): read
+   **Harmonic variety and reharmonization** (코드 진행 다변화, 재화성, 음형 남용): follow
+   [phrase alternatives](reference/styles.md#74-phrase-alternatives). Separate melody degrees, chord roots,
+   sounding bass and broken-chord patterns. Keep useful stepwise connections. Compare several progressions under
+   the same phrase at the same pace, then select by voice leading, contrast and fit. Preserve the ensemble and
+   the identity of the theme. For arpeggio fatigue, try changing the accompaniment over unchanged chords first.
+   **Rapid harmony** (explicit requests for quicker or denser changes, 화성이 휙휙 바뀌는 곡): read
    [rapid-harmony.md](reference/rapid-harmony.md). Use `draw --rapid` on open harmony and time the phrase with
    `style.py harmony`. Keep an approved lead or groove intact. If the complaint is about formulaic melody, revise
    the phrase itself first and leave working rhythm parts alone. For revisions only redraw the requested choices.
@@ -96,7 +101,9 @@ Every command prints JSON. Data (instrument downloads, catalog, renderer build) 
    with an `example` of the right notation.
    **Check for repeated arpeggios** in the actual notes of the lead, answers and accompaniment, including generated
    parts. Use the [broken-chord review](reference/songwriting.md#broken-chord-review) even when tasteReview is clear.
-   **Personal checks:** review `music.tasteReview` when present. Inspect the flagged bars and main-note contour.
+   **Personal checks:** review `music.tasteReview.usage` in context. Inspect the listed bars and main-note contour.
+   A figure like 1–2–3 or 4–3–2 is allowed by default. Only an explicit prohibition is a ban. Never chase zero
+   matches, insert compensating leaps, or shorten notes to bypass a check. Review repeated endings across phrases.
    If a melody was rejected, compare against that draft and write a new hook and answers before reharmonizing.
    **Measure the craft:** `music.shape` is one row per section (accompaniment onsets per bar, parts, velocity, the lead's range,
    entry, notes per bar, longest note and rests, bass on the root, chords per bar): compare it with the plan table. `music.craft`

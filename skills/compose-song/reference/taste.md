@@ -17,7 +17,7 @@
    Restore the band, revise replies, and use the MIDI comparison in [styles.md](styles.md#04-three-directions).
    A request limited to reharmonization still keeps the lead.
 5. For a user who wants feedback retained, `taste add "<reaction>" --song "<title>"` records it locally.
-   Keep the meaning faithful and separate suggestions from confirmed opinions. Attach repeatable `--avoid 321` options
+   Keep the meaning faithful and separate suggestions from confirmed opinions. Attach repeatable `--watch 321` options
    only for scale-degree fragments the listener identified. Do not infer constraints from numbers in a log.
    The source file is never edited. Personal settings live under `NOTEWRIGHT_HOME` (default `~/.notewright`).
    `taste unlink` removes only the external link. Edit the local profile to retire obsolete patterns.
@@ -29,6 +29,16 @@ Melody tracks in solo and in context. `fromBar` and `toBar` are one-based, `beat
 A short attack spread is treated as a chord and only its highest pitch is checked. The current seven-note key
 defines degrees 1–7 across octaves. Chromatic notes interrupt a literal match. Report skipped key regions as
 unchecked. Changes of key and rests longer than two beats separate phrases.
+
+The legacy `--avoid` flag and stored `avoid` field are watch lists. Treat overuse complaints as preferences about
+frequency and placement. Respect explicit bans in the brief. A single occurrence can be a natural connection.
+Read `usage` by voice, degree pattern, key region and section entry. A match belongs to its starting section.
+`literal` counts independent direct matches. `reducedOnly` adds cases found only after filtering or collapsing.
+Overlapping readings of the same pattern count once, with direct evidence first. `repeated` means at least two
+independent occurrences in that group. It asks for a listen, never automatic removal. Do not sum counts for
+different lengths of nested patterns. Use `matches` to see the underlying examples. Compare phrase positions
+and the role of each return across sections. Keep an intentional hook. When unrelated phrases all end alike,
+vary the answer, harmonic destination or accompaniment while keeping the best statement intact.
 
 The first pass uses all attacks. Further passes retain notes lasting at least half or three quarters of a beat,
 with and without merging close repeated pitches. A reduced match is a possible audible outline, not evidence of
