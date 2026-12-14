@@ -50,6 +50,38 @@ For a model without audio input, inspect the kit's key map, the rendered song's 
 level and high-band reports from `render --listen --stems`. Compare phrases at equal loudness and report what was
 measured. Avoid repeated identical hits on every subdivision. No automatic round robin is applied.
 
+### Electronic bass
+
+These are original oscillator models. Style names describe the intended sound. There are no sampled commercial kits.
+Use `instruments find 808` or `instruments info orchard:drill-808`. The default choice for `808` is
+`orchard:trap-808`. All ten are pitched, with MIDI keys 22–57, a dynamic split at velocity 80, and a Bass track by default.
+Use F♯1 (MIDI 30, about 46 Hz) to compare the tuned kick against the long kick at **drum key 35** of
+`orchard:circuit-kit`. The two key numbers have different meanings.
+
+| Instrument ID | Sound and use | Glide |
+|---|---|---|
+| `orchard:boom-808` | Long round kick, natural decay. Give it room before retriggering. | off |
+| `orchard:clean-808` | Smooth sine body with minimal harmonics. | off |
+| `orchard:trap-808` | Rounded drop, audible upper harmonics for a small speaker. | 72 ms |
+| `orchard:spinz-808` | Shorter bounce and a saturated attack. | 56 ms |
+| `orchard:zay-808` | Short, clipped attack with quick harmonic decay. | off |
+| `orchard:drill-808` | Sustained low notes and long legato slides. | 148 ms |
+| `orchard:phonk-808` | Clipped midrange with a separate fundamental. | 49 ms |
+| `orchard:hardstyle-kick` | Knock, brief dip and a distorted pitched tail. | off |
+| `orchard:future-bass` | Gentle attack and moving upper partials. | 64 ms |
+| `orchard:breakcore-bass` | Fast beating harmonics under breaks. | 38 ms |
+
+Choose one preset as the low-end anchor. Keep kick and sub on separate tracks if adding drums.
+Overlap consecutive notes slightly for a slide. Separate them to retrigger the pitch drop and the attack.
+Track `glide` is in seconds and overrides the preset, including zero.
+
+These IDs set a **track** low shelf at 180 Hz with +2.92256 dB (deep-bass amplitude ×1.4). It is applied in
+Notewright after sample playback. Loading just the SFZ in another sampler omits this track EQ and glide.
+To compare dry, set `"effects": {"EqLowDb": 0}` on that track. Explicit mixer fields win. Keep the same master
+gain across both passes. Independent loudness normalization or limiting can reduce the audible difference.
+Compare 30–100 Hz RMS in matching passages and check true peaks. Treat the factor as an amplitude target, not a
+perceptual loudness guarantee. The original sub, Reese, existing drum kits and master retain their own settings.
+
 ## Sources
 
 **Built-in synths** (`synth:`, generated on first use, CC0): `sub-bass` (808-style sine), `saw-bass`, `saw-lead`,

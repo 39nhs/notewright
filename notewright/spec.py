@@ -855,6 +855,10 @@ def compile(spec, spec_dir=Path("."), auto_fetch=True, part_budget=None):
                 raise SpecError(f"track '{name}': instrument '{alias}' is not declared in 'instruments'")
         entry = entries[alias]
         drums = entry.get("kind") == "drums"
+        bass = entry.get("bassPreset")
+        if bass:
+            # Defaults only for the new electronic patches. The track can override each field.
+            t = {"layer": "Bass", "glide": bass["glide"], **t}
         layer = t.get("layer") or ("Drums" if drums else "Melody")
         if layer not in LAYERS:
             raise SpecError(f"track '{name}': layer must be one of {', '.join(LAYERS)}")
@@ -1162,6 +1166,10 @@ def compile(spec, spec_dir=Path("."), auto_fetch=True, part_budget=None):
                 part["drive"] = float(t["drive"])
                 part["driveMode"] = _enum(t.get("driveMode", "Soft"), DRIVE_MODES, f"track '{name}'.driveMode")
             effects = _mixer(t.get("effects"), f"track '{name}'.effects", meter, sections, vst3_uses if index == 0 else None)
+            if entry.get("bassPreset"):
+                bass = entry["bassPreset"]
+                effects = {"Eq": True, "EqLowHz": bass["shelfHz"],
+                           "EqLowDb": round(20 * math.log10(bass["body"]), 5), **(effects or {})}
             if boost > 0:
                 effects = dict(effects or {})
                 effects["OutputDb"] = round(min(30.0, float(effects.get("OutputDb", 0)) + boost), 2)

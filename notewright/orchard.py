@@ -27,6 +27,8 @@ TAGS = {
 }
 # Exact generic requests get a musical default instead of an alphabetical tie.
 PREFERRED = {
+    "808": "trap-808", "808 bass": "trap-808", "808 kick": "boom-808", "drill": "drill-808",
+    "slide": "drill-808", "hardstyle": "hardstyle-kick", "phonk": "phonk-808",
     "piano": "willow-piano", "keys": "willow-piano", "strings": "chamber-strings", "violin": "chamber-strings",
     "bass": "finger-bass", "guitar": "clean-guitar", "lead": "silk-lead", "pad": "cloud-pad",
     "warm pad": "velvet-pad", "flute": "air-flute", "drums": "studio-kit", "kit": "studio-kit",
@@ -50,6 +52,12 @@ def entries():
     for slug, row in definitions().items():
         kit = "keymap" in row
         tags = TAGS.get(slug, "").split()
+        if "bassPreset" in row:
+            tags += ["electronic", "bass", "synth", "sub"]
+            if slug == "boom-808":
+                tags += ["kick", "long"]
+            if slug == "drill-808":
+                tags.append("slide")
         if kit:
             tags += ["drums", "percussion"]
             if slug != "world-kit":
@@ -65,6 +73,8 @@ def entries():
 
 def _command(slug, row, dest):
     common = [sys.executable, "-B"]
+    if "bassPreset" in row:
+        return common + [str(SCRIPTS / "bass.py"), str(dest), slug]
     if slug in GLASS:
         return common + [str(SCRIPTS / "glasshouse.py"), str(dest), "--only", GLASS[slug]]
     if slug in ("gm-kit", "timpani"):
