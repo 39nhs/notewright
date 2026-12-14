@@ -11,6 +11,8 @@
 3. In the private plan list one to three relevant observations. Write a concrete decision and an audible or measurable
    check for each. Keep likes separate from unconfirmed experiments. The latest explicit brief wins. A complaint about
    a specific arrangement does not establish a ban on an instrument or genre.
+   Keep optional experiments separate from defaults. A prior request for dense harmony applies only to that
+   request. If a listener dislikes overuse, retain natural occurrences and avoid adding parts to hide them.
 4. On a rejected melody keep approved parts. Sketch fresh hooks while the old lead and its doubles are muted. Compare
    their main notes, breath points and destinations. Avoid inheriting the rejected opening, the same phrase in a new
    key, its rhythm with different ornaments or a renamed countermelody. A new chord layer alone cannot solve this.

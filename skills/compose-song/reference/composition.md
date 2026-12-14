@@ -17,7 +17,7 @@ not defaults.
    - modes: dorian i–IV, mixolydian I–bVII–IV, lydian I–II, phrygian i–bII, aeolian i–bVI–bVII
    - 7th/9th colours: ii7–V7–Imaj7, iii7–VI7–ii7–V7, Imaj7–IVmaj7, Dm9–G9–Cmaj7, minor ii–V (iiø7–V7–i)
    - blues: 12-bar I7–IV7–I7–I7–IV7–IV7–I7–I7–V7–IV7–I7–V7; epic: i–VI–III–VII, i–VI–iv–V
-   Change something in the chorus or B section (harmonic rhythm, register, inversion, a key change).
+   The chorus or B section can keep the same chords and pace. A change of register alone may be enough.
 3. **Melody**: develop the central gesture first ([songwriting.md](songwriting.md#41-write-the-hook-first)). Use repetition,
    sequence, truncation or displacement. For a vocal, check the singer's range and leave room to breathe.
 4. **Groove**: genre drum pattern (below), bass locks to kick, chords rhythm complements melody (sustained under busy melody,

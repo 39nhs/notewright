@@ -66,7 +66,7 @@ For a rising pop arrangement:
 | 2. Plan | the plan table: sections, bars, energy, roles, register, harmonic rhythm | 3 |
 | 3. Hook | three treatments of the central idea → pick one | 4.1 |
 | 4. Tune | defining phrase → related phrases and transitions, with words where applicable | 4 |
-| 5. Harmony | map guide tones and chord durations under the hook | [styles.md](styles.md#7-harmony-families), [fast changes](rapid-harmony.md) |
+| 5. Harmony | map guide tones and chord durations under the hook | [styles.md](styles.md#7-harmony-families) |
 | 6. Parts | bass, two guitars or two keys, pads, countermelody, drums | 5 |
 | 7. Links | fills, stops, builds, drop-outs | 6 |
 | 8. Count | the beats of every bar | 7 |
@@ -90,7 +90,7 @@ Adapt the columns to the piece. This example uses a rising pop form.
 | verse 2 | 4 | 5 | verse 1 + a countermelody | verse 1 + ghost notes | as verse 1 | a chord per bar | half as long |
 | chorus 2 | 8 | 9 | chorus 1 + harmony voice | chorus 1 + 16th hats | as chorus 1 | as chorus 1 | one more layer |
 | bridge | 8 | 3→6 | voice + one instrument → a layer every 4 bars | none → kick → backbeat | a new register | a new progression | the lowest point |
-| last chorus | 8–16 | 10 | everything | ride or 16ths | a semitone or tone up, or a layer more | as chorus 1 | the biggest point |
+| last chorus | 8–16 | by ear | core parts | keep the groove | return of the hook | as chorus 1 | a familiar landing |
 | outro | 4 | 4 | the intro riff | one hit and out | — | — | — |
 
 Rules of thumb for this pop form:
@@ -360,7 +360,7 @@ the voice did not grow.
 | `melody-no-long-note` | under 4 % of the notes last 2 beats (or 1 s) | 4.6 |
 | `melody-verse-chorus-rhythm` (info) | verse and chorus enter at the same spot with the same note count and length | 1.2, 4.6 |
 | `bass-roots-only` | 85 % of the bass is the root at one length | 5.1 |
-| `harmony-rhythm-flat` | every chord lasts the same | [styles.md](styles.md#7-harmony-families) |
+| `harmony-rhythm-flat` | info only, even spacing is valid | [styles.md](styles.md#7-harmony-families) |
 | `progression-*` | repeated stepwise root runs covering at least half a section's changes, shared loops or recurring stock phrases. Isolated runs, short root moves and diatonic writing are informational | [styles.md](styles.md#7-harmony-families) |
 | `drums-loop`, `drums-one-groove`, `drums-no-fills`, `drums-flat` | one drum bar for a section, one groove for the song, no fills at section changes, one velocity | [styles.md](styles.md#8-drums-per-section) |
 | `guitar-all-down` | strums with no upstroke | 5.2 |
@@ -390,18 +390,14 @@ breaks and returns around the phrases.
 
 ## 8. Writing it in the spec
 
-Loops make monotony, in code and in patterns alike.
+Write a complete phrase by hand. Reuse it wherever an exact return helps the listener remember it.
 
-- **Write the tune, bass line and fills per line**, as patterns of 2–4 bars, not one bar repeated 8 times. A list of patterns
-  (`"vox": ["v1", "v2", "v1b", "v3"]`) plays them in order; repeat a written line only when the song repeats it, and change the
-  last repeat (`v1b`).
-- **One pattern set per section kind.** A chorus is not the verse pattern transposed.
-- **Generators are accompaniment:** give each section its own `rhythm`, `style`, `order` and voicing `range`, and change
-  `per` (harmonic rhythm) between sections.
+- A chorus can keep its melody, progression and groove. A rest before it may be all the contrast it needs.
+- Generators can reuse the same rhythm, voicing range and `per` across sections. Keep the pulse steady when it works.
+- For excessive repetition, edit the offending layer. A shorter accompaniment can leave a good tune intact.
 - **Velocity per note** (`@0.9` on beats, `@0.6` off-beats, ghosts `@0.35`), not one velocity for a whole part.
 - **No randomness for variation.** Vary with the tools of 4.2 (sequence, truncate, push); fix seeds where a generator needs one.
-- **A script that writes a spec** follows the same rules: hand-written bars per section, a loop only to repeat a written bar,
-  with its last repeat changed.
+- **A script that writes a spec** can repeat an authored phrase with its ending intact.
 
 ## 9. Sources
 

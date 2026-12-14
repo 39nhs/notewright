@@ -51,19 +51,20 @@ Every command prints JSON. Data (instrument downloads, catalog, renderer build) 
    **New compositions:** follow [styles.md](reference/styles.md#0-start-from-a-reference). Keep the user's constraints and
    chosen reference traits. For open briefs use a style card or design one. For covers, corrections, re-renders and revisions
    preserve the source and the approved plan unless the user requests a new direction.
-   **Harmonic variety and reharmonization** (코드 진행 다변화, 재화성, 음형 남용): follow
-   [phrase alternatives](reference/styles.md#74-phrase-alternatives). Separate melody degrees, chord roots,
-   sounding bass and broken-chord patterns. Keep useful stepwise connections. Compare several progressions under
-   the same phrase at the same pace, then select by voice leading, contrast and fit. Preserve the ensemble and
-   the identity of the theme. For arpeggio fatigue, try changing the accompaniment over unchanged chords first.
-   **Rapid harmony** (explicit requests for quicker or denser changes, 화성이 휙휙 바뀌는 곡): read
-   [rapid-harmony.md](reference/rapid-harmony.md). Use `draw --rapid` on open harmony and time the phrase with
-   `style.py harmony`. Keep an approved lead or groove intact. If the complaint is about formulaic melody, revise
-   the phrase itself first and leave working rhythm parts alone. For revisions only redraw the requested choices.
+   **Default arrangement:** let a clear phrase and its groove return intact. Keep natural stepwise motion
+   (including 1–2–3 and 4–3–2). When repetition feels excessive, isolate the part responsible. First try
+   removing a doubling, fill or repeated accompaniment. Leave useful rests open. A complaint about repetition
+   does not call for extra leaps, a countermelody, faster chords or a new ending on every return.
+   For an instrumental request keep vocal ad-libs, speech, breath effects and vocal chops out unless requested.
+   **Optional harmony choices:** when the user asks for new chord paths or reharmonization, compare
+   [phrase alternatives](reference/styles.md#74-phrase-alternatives) at the existing pace. Choose one.
+   Only a direct request for rapid or dense harmony in the current brief enables
+   [rapid harmony](reference/rapid-harmony.md) and `draw --rapid`. Limit it to the requested passage.
+   Past experiments, genre tags, variation requests and check results never enable this mode.
    **Before notes**, run the bundled Python helper for three contrasting directions on the remaining choices:
    `python3 "${CLAUDE_PLUGIN_ROOT}/skills/compose-song/scripts/style.py" draw` (standard library, no setup or downloads).
    Use [the contrast procedure](reference/styles.md#04-three-directions) for locks, recent codes, selection and the manual
-   fallback. Compare groove, motif, harmony, texture, form and energy even inside one genre. Choose one coherent direction.
+   fallback. Compare groove, motif, harmony, texture, form and energy even inside one genre. Choose one coherent direction. These ideas are alternatives. Use only the traits that fit.
    **Plan:** follow [songwriting.md](reference/songwriting.md). Map sections, bars, energy, roles, entry, register, harmonic
    rhythm and the main change. Audition three short hook ideas on paper, or three treatments of a texture for a soundscape.
    Choose the opening and ending to fit the form. Protect the seam of a loop.
@@ -116,11 +117,11 @@ Every command prints JSON. Data (instrument downloads, catalog, renderer build) 
    **Personal checks:** review `music.tasteReview.usage` in context. Inspect the listed bars and main-note contour.
    A figure like 1–2–3 or 4–3–2 is allowed by default. Only an explicit prohibition is a ban. Never chase zero
    matches, insert compensating leaps, or shorten notes to bypass a check. Review repeated endings across phrases.
-   If a melody was rejected, compare against that draft and write a new hook and answers before reharmonizing.
+   For a cluttered arrangement, audition the lead alone before rewriting it. Replace only rejected material.
    **Measure the craft:** `music.shape` is one row per section (accompaniment onsets per bar, parts, velocity, the lead's range,
    entry, notes per bar, longest note and rests, bass on the root, chords per bar): compare it with the plan table. `music.craft`
    names the habits that make songs monotonous (one vocal rhythm per bar, lines boxed in bars, no pushes or long notes, a melody
-   circling the tonic, roots-only bass, one chord length, one drum bar, stepwise or stock progressions). Fix unintended
+   circling the tonic, roots-only bass, one drum bar, stepwise or stock progressions). Fix unintended
    repetition and measure again, three rounds at most. Report intentional departures. Compare with recent songs using
    [shape and MIDI](reference/styles.md#04-three-directions) before delivery. A low warning count cannot establish quality.
 6. **Render:** `render <spec> [--stems] [--pdf] [--unity] [--section NAME | --bars 9-16]`. Default output:

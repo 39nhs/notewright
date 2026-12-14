@@ -1614,9 +1614,10 @@ class Craft(unittest.TestCase):
         self.assertEqual((music["lead"], music["leadSung"]), ("vox", True))
         for code in ("melody-rhythm-loop", "melody-no-push", "melody-small-intervals", "melody-tonic-orbit", "melody-scale-cadence",
                      "melody-bar-boxes", "melody-short-lines", "melody-same-start", "melody-contour-loop", "melody-no-long-note",
-                     "melody-no-peak", "energy-flat", "arrangement-no-lift", "bass-roots-only", "harmony-rhythm-flat",
+                     "melody-no-peak", "energy-flat", "arrangement-no-lift", "bass-roots-only",
                      "progression-same-loop", "progression-cliche", "drums-loop", "drums-one-groove", "drums-no-fills", "drums-flat"):
             self.assertEqual(found.get(code), "warn", code)
+        self.assertEqual(found.get("harmony-rhythm-flat"), "info")
         verse = music["shape"][0]
         self.assertEqual((verse["section"], verse["kind"], verse["bars"], verse["chordsPerBar"], verse["bassOnRoot"]),
                          ("verse", "verse", 8, 1.0, 1.0))

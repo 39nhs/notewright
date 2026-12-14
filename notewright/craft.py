@@ -353,8 +353,8 @@ def check(meta):
     if len(song.chords) >= 16:
         lengths = {round(e - b, 2) for b, e, _, _ in song.chords[:-1]}
         if len(lengths) == 1:
-            warn("harmony-rhythm-flat", f"all {len(song.chords)} chords last {lengths.pop():g} beats: change the harmonic rhythm "
-                                        "between sections (two a bar, one held over two bars, a push into the chorus)")
+            warn("harmony-rhythm-flat", f"all {len(song.chords)} chords last {lengths.pop():g} beats. "
+                                        "Even spacing can anchor the groove. Keep it when the phrase flows.", "info")
     if song.chords:
         _progressions(song, warn)
 

@@ -42,7 +42,9 @@ class StyleTests(unittest.TestCase):
         args = ("draw", "--seed", 15, "--lock", "hook", "--lock", "pulse")
         ordinary = invoke(*args)
         rapid = invoke(*args, "--rapid")
+        self.assertNotIn("rapid", ordinary)
         self.assertTrue(rapid["rapid"])
+        self.assertEqual(invoke(*args), ordinary)  # a rapid draw cannot affect the next song
         self.assertEqual(rapid, invoke(*args, "--rapid"))
         self.assertEqual(len({r["harmony"] for r in rapid["directions"]}), 3)
         for old, new in zip(ordinary["directions"], rapid["directions"]):
