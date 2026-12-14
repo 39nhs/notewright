@@ -4,14 +4,11 @@ import re
 import struct
 from pathlib import Path
 
-from . import theory
+from . import orchard, theory
 from .notes import name as note_name
 
 FAMILIES = ("piano", "chromatic percussion", "organ", "guitar", "bass", "strings", "ensemble", "brass", "reed", "pipe", "synth lead",
             "synth pad", "synth effects", "ethnic", "percussive", "sound effects")
-FIND = {"piano": "piano", "chromatic percussion": "bell", "organ": "organ", "guitar": "guitar", "bass": "bass", "strings": "violin",
-        "ensemble": "strings", "brass": "trumpet", "reed": "clarinet", "pipe": "flute", "synth lead": "lead", "synth pad": "pad",
-        "synth effects": "pad", "ethnic": "pluck", "percussive": "bell", "sound effects": "pad"}
 
 
 class MidiError(ValueError):
@@ -183,7 +180,10 @@ def to_spec(path, title=None):
         used.add(name)
         family = "drums" if t["drums"] else FAMILIES[t["program"] // 8]
         alias = re.sub(r"\W+", "-", family)
-        instruments.setdefault(alias, "synth:drum-kit" if t["drums"] else f"find:{FIND[family]}")
+        instrument = orchard.gm_id(t["program"], t["drums"])
+        if alias in instruments and instruments[alias] != instrument:
+            alias += "-" + str(t["program"])
+        instruments[alias] = instrument
         median = sorted(x[2] for x in t["notes"])[len(t["notes"]) // 2]
         layer = "Drums" if t["drums"] else "Bass" if family == "bass" or median < 48 else "Melody"
         tracks[name] = {"instrument": alias, "layer": layer, "program": t["program"]}

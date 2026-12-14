@@ -68,7 +68,15 @@ Every command prints JSON. Data (instrument downloads, catalog, renderer build) 
    rhythm and the main change. Audition three short hook ideas on paper, or three treatments of a texture for a soundscape.
    Choose the opening and ending to fit the form. Protect the seam of a loop.
 3. **Pick instruments** (see [reference/instruments.md](reference/instruments.md)):
-   - `instruments find <words> [--kind drums]` searches built-in synths, the downloadable VSCO 2 CE orchestra and anything
+   - **Start with Orchard** for new songs, MIDI arrangements and replacement sounds. Preserve explicit user choices
+     and existing instrument IDs unless asked to replace them. Use `instruments info orchard:studio-kit` to read the
+     key map before programming cymbals. Choose a kit for the style, alternate related hits and leave room for tails.
+     [Orchard](reference/instruments.md#orchard) covers GM imports, velocity layers and the local cache.
+   - The synthesis helpers under `scripts/orchard/` need NumPy and SciPy only on first use. Check with
+     `python3 -c "import numpy, scipy"` in the CLI interpreter. Ask before installing on the user's computer
+     (`python3 -m pip install numpy scipy`). If unavailable, keep cached voices or use the offline original template
+     with `new ... --original-sounds` and disclose the substitution. Never claim to have heard a measured render.
+   - `instruments find <words> [--kind drums]` searches Orchard, built-in synths, the downloadable VSCO 2 CE orchestra and anything
      scanned on this computer. Use the ids it returns, or write `"find:<words>"` in the spec to pick the best match automatically.
    - The user's own instruments: `instruments scan <folder>` registers SFZ files, note-named WAV sets (e.g. `Piano_C4.wav`),
      drum one-shots and graze `Instruments~` libraries as `local:<lib>/<name>`; `instruments add <id> <file.wav> --root C3`

@@ -78,7 +78,8 @@ class Sfz(unittest.TestCase):
 class Catalog(unittest.TestCase):
     def test_find_builtin_and_registry(self):
         ids = [e["id"] for e in catalog.find("warm pad")]
-        self.assertEqual(ids[0], "synth:pad")
+        self.assertEqual(ids[0], "orchard:velvet-pad")
+        self.assertIn("synth:pad", ids)
         self.assertIn("vsco2:harp", [e["id"] for e in catalog.find("harp")])
         self.assertTrue(all(e["kind"] == "drums" for e in catalog.find("drums", kind="drums")))
 
