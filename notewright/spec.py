@@ -1206,7 +1206,7 @@ def compile(spec, spec_dir=Path("."), auto_fetch=True, part_budget=None):
             " (render --credits writes CREDITS.md)")
     meta = {"title": title, "bpm": bpm, "meter": meter, "key": spec.get("key"), "tempo": tempo, "sections": sections, "loop": loop,
             "tracks": [{"name": t["name"], "instrument": t["entry"]["id"], "tags": t["entry"].get("tags", []), "drums": t["drums"],
-                        "layer": t["layer"], "notes": t["notes"], "mute": bool(t.get("mute")), "program": t.get("program"),
+                        "layer": t["layer"], "notes": t["notes"], "mute": bool(t.get("mute")), "program": t.get("program", t["entry"].get("gm_program")),
                         "clef": t.get("clef"), "score": t.get("score", True), "pan": float(t.get("pan", 0)),
                         "gain": float(t.get("gain", .5)),
                         "range": [min(r["lo"] for r in t["entry"]["regions"]), max(r["hi"] for r in t["entry"]["regions"])]

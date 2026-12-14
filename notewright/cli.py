@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 from . import __version__, catalog, engine, export, listen, midi, midiread, mml, musiccheck, musicxml, paths, spec as specs, synthkit
-from . import taste
+from . import orchard, taste
 from .notes import name as note_name
 
 EXAMPLES = paths.PLUGIN_DIR / "examples"
@@ -26,6 +26,13 @@ def _brief(entry):
     for k in ("license", "credit"):
         if entry.get(k):
             out[k] = entry[k]
+    if entry["id"].startswith("orchard:"):
+        if "keymap" in entry:
+            out["keymap"] = entry["keymap"]
+        else:
+            out["range"] = f"{entry['low']}-{entry['high']}"
+            out["program"] = entry["gm_program"]
+        out["sampleRate"] = entry["sample_rate"]
     if keys:
         lo, hi = min(r["lo"] for r in entry["regions"]), max(r["hi"] for r in entry["regions"])
         out["range"] = f"{note_name(lo)}-{note_name(hi)} ({lo}-{hi})"
@@ -219,7 +226,8 @@ def cmd_instruments(args):
             out = _brief(entry)
             out.setdefault("range", f"known after download (instruments fetch {i})")
             out["license"] = entry.get("license") or (catalog.registry()["libraries"].get(entry.get("library"), {}).get("license"))
-            out["regions"] = entry.get("regions", "download first (instruments fetch)")
+            out["regions"] = entry.get("regions", "generate locally (instruments fetch)" if i.startswith("orchard:") else
+                                       "download first (instruments fetch)")
             _print(out)
     elif action == "remove":
         for i in args.terms:
@@ -344,7 +352,10 @@ def cmd_new(args):
     if not template.exists():
         raise SystemExit(f"unknown template '{args.template}' ({', '.join(p.stem for p in EXAMPLES.glob('*.json'))})")
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(template.read_text(encoding="utf-8"), encoding="utf-8")
+    text = template.read_text(encoding="utf-8")
+    if not args.original_sounds:
+        text = orchard.template(args.template, specs.load(template), text.splitlines()[0])
+    target.write_text(text, encoding="utf-8")
     _print({"created": str(target.resolve()), "template": args.template})
     return 0
 
@@ -769,6 +780,7 @@ def main(argv=None):
     p.add_argument("--root", default="C4", help="add: the note the sample plays")
     p = sub.add_parser("new", help="start a spec from a template")
     p.add_argument("path")
+    p.add_argument("--original-sounds", action="store_true", help="keep the example's original instruments instead of Orchard")
     p.add_argument("--template", help="the example nearest your style card (run 'new <path>' alone to list them)")
     p.add_argument("--force", action="store_true")
     p = sub.add_parser("check", help="compile a spec without rendering; prints a summary and warnings")

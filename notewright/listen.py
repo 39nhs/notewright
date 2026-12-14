@@ -920,8 +920,12 @@ def write_score(transcription, folder, slug):
     from . import midi, musicxml, spec as specs
     folder.mkdir(parents=True, exist_ok=True)
     spec_path = folder / f"{slug}.transcribed.json"
-    spec_path.write_text(json.dumps(transcription["spec"], indent=1, ensure_ascii=False), encoding="utf-8")
-    _, meta = specs.compile(json.loads(spec_path.read_text(encoding="utf-8")), spec_dir=folder, auto_fetch=False)
+    # Notation needs no sampler. Compile placeholders, then save the editable performance with the new palette.
+    _, meta = specs.compile(json.loads(json.dumps(transcription["spec"])), spec_dir=folder, auto_fetch=False)
+    palette = {"lead": "silk-lead", "keys": "willow-piano", "bass": "finger-bass", "drums": "gm-kit"}
+    data = dict(transcription["spec"])
+    data["instruments"] = {k: "orchard:" + palette[k] if k in palette else v for k, v in data["instruments"].items()}
+    spec_path.write_text(json.dumps(data, indent=1, ensure_ascii=False), encoding="utf-8")
     files = {"spec": str(spec_path), "midi": str(folder / f"{slug}.transcribed.mid"), "musicxml": str(folder / f"{slug}.transcribed.musicxml")}
     midi.write(Path(files["midi"]), meta)
     warnings = musicxml.write(Path(files["musicxml"]), meta)

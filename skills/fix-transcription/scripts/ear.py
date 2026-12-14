@@ -1247,7 +1247,9 @@ PARTS = {'lead': ('lead', 'Melody', .4, .8), 'keys': ('piano', 'Harmony', .3, .6
          'bells': ('bells', 'Melody', .375, .8), 'guitar': ('guitar', 'Harmony', .2, .7),
          'pad': ('pad', 'Harmony', .2, .65), 'blip': ('blip', 'Melody', .4, .8),
          'drop': ('drop', 'Bass', .2, .8)}
-SPEC_VOICES = {role: 'synth:score-' + part[0] for role, part in PARTS.items()}
+SPEC_VOICES = {'lead': 'orchard:silk-lead', 'keys': 'orchard:willow-piano', 'bass': 'orchard:finger-bass',
+               'drums': 'orchard:gm-kit', 'bells': 'orchard:celesta', 'guitar': 'orchard:drive-guitar',
+               'pad': 'orchard:cloud-pad', 'blip': 'orchard:bubble-pluck', 'drop': 'orchard:sub-bass'}
 
 
 def score_role(name):
@@ -1301,7 +1303,7 @@ def score_parts(S, tracks):
 
 
 def cmd_spec(S, a):
-    """the corrected notes as a notewright song spec (render it, then `check`): one track per role with the built-in score
+    """the corrected notes as a notewright song spec (render it, then `check`): one track per role with the Orchard
     voices, or your own with --voices lead=<instrument>,keys=...,bass=...,drums=..."""
     voices = SPEC_VOICES.copy()
     for item in a.voices.split(',') if a.voices else ():
@@ -1325,7 +1327,7 @@ def cmd_spec(S, a):
         for n in ns:
             b = S.cell_beats(n['c']) + pick
             if b >= 0:
-                kit = role == 'drums' and voices[role] == SPEC_VOICES['drums']
+                kit = role == 'drums' and voices[role] == 'synth:score-kit'
                 key = KIT.get(n['p'], 37) if kit else n['p']
                 swapped[n['p'], key] += key != n['p']
                 ev.append('%g %g %d @%g' % (round(b, 4), round(S.cell_beats(n['c'] + n['d']) + pick - b, 4) if role != 'drums' else 0.25, key,

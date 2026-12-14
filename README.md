@@ -36,6 +36,9 @@ NumPy, SciPy와 FFmpeg 또는 imageio-ffmpeg가 필요하다.
 ## 할 수 있는 것
 
 1. **가상악기 자동 탐색 / 내 컴퓨터 악기 사용**
+   - **Orchard 69종**이 새 곡의 기본 악기입니다. 피아노와 첼로를 포함한 음정 악기 63종, 드럼·타악기 키트 6종입니다.
+     합성 코드를 플러그인에 포함했습니다. 첫 사용 시 필요한 악기만 로컬에서 생성하고 다음부터 저장된 파일을 사용합니다.
+     [악기 선택과 심벌 건반표](skills/compose-song/reference/instruments.md#orchard)
    - 조건(“따뜻한 패드”, “첼로 피치카토”, “드럼”)으로 검색해 가장 맞는 악기를 고르고, 필요하면 자동 다운로드
    - 내장 신스 11종(서브 베이스, 리드, 패드, 일렉 피아노, 벨, 플럭, 드럼킷 …) — 다운로드 없음
    - 엔진 내장 신스(V3): 프리셋 19종(애시드 베이스, 브라스, 재즈·록·가스펠 오르간, FM 일렉 피아노·벨, 웨이브테이블 패드 …) 또는 직접 설정
@@ -109,6 +112,8 @@ claude.ai 채팅·Cowork에서는 **Customize → Plugins**에서 마켓플레�
 
 ```bash
 python3 notewright.py setup                               # 환경 점검·수정 + 렌더러 빌드와 시험 렌더(첫 실행 시 C# 컴파일러 자동 다운로드), 결과 캐시
+python3 notewright.py instruments info orchard:studio-kit  # 합성 전에도 타격음 건반표 확인
+python3 notewright.py instruments fetch orchard:willow-piano orchard:linden-cello  # 로컬 합성
 python3 notewright.py instruments find warm pad           # 악기 검색
 python3 notewright.py instruments scan ~/Samples/MyPiano  # 내 악기 등록
 python3 notewright.py instruments synth soft-key voice.json  # 숫자(배음·감쇠·떨림)로 적은 악기를 합성해 등록
@@ -203,6 +208,12 @@ python skills/compose-song/scripts/style.py compare old.mid "Lead" new.mid "Them
 
 - Mono·.NET Framework로 렌더할 때만, 첫 렌더에 C# 컴파일러 Roslyn 4.8.0 패키지 1회 —
   `https://api.nuget.org/v3-flatcontainer/microsoft.net.compilers.toolset/` (.NET SDK는 자체 컴파일러를 써서 받지 않음)
+- Orchard는 음원 파일을 내려받지 않습니다. 첫 합성에 필요한 NumPy와 SciPy가 없다면 같은 Python 환경에서
+  `python3 -m pip install numpy scipy`로 준비하세요. 플러그인은 패키지를 자동 설치하지 않습니다.
+  `instruments fetch orchard:studio-kit`, `check`, `render`는 요청한 악기를
+  `~/.notewright/libraries/orchard-v1/<악기>/`에 생성합니다. `check --no-fetch`는 저장된 악기만 사용합니다.
+  `new --original-sounds`는 예제의 원래 악기를 유지합니다. 기존의 명시적 악기 ID와 개인 샘플은 그대로 사용할 수 있습니다.
+  검색 결과는 달라질 수 있으므로 재현할 때는 `find:` 대신 선택한 ID를 직접 저장하세요.
 - VSCO 2 CE 악기: 곡에 쓰는 샘플만 — `https://raw.githubusercontent.com/sgossner/VSCO-2-CE/<고정 커밋>/`, 이 주소가 막혀 있으면
   같은 커밋을 git으로 `https://github.com/sgossner/VSCO-2-CE`에서 (필요한 파일만 받는 임시 저장소, 받은 뒤 삭제)
 - 압축 파일로 배포되는 무료 악기(`instruments fetch`로 받을 때만, 처음 한 번): GitHub 릴리스

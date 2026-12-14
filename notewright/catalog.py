@@ -18,7 +18,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-from . import additive, paths, sfz, synthkit, wavinfo
+from . import additive, orchard, paths, sfz, synthkit, wavinfo
 from .notes import DRUMS, NOTE_RE, note_number
 
 VELOCITY_WORDS = {"ppp": 16, "pp": 33, "p": 49, "mp": 64, "mf": 80, "f": 96, "ff": 112, "fff": 127}
@@ -60,6 +60,7 @@ def all_entries():
     for e in registry()["instruments"]:
         if e["id"] not in entries:
             entries[e["id"]] = dict(e, status="available", source=e["library"])
+    entries.update((e["id"], e) for e in orchard.entries())
     return entries
 
 
@@ -67,6 +68,8 @@ def get(instrument_id):
     entry = all_entries().get(instrument_id)
     if not entry:
         raise CatalogError(f"unknown instrument '{instrument_id}' (see: instruments list / find)")
+    if entry["source"] == "orchard" and entry["status"] == "installed":
+        return orchard.materialize(entry, allowed=False)
     return entry
 
 
@@ -77,8 +80,9 @@ def _words(text):
 
 
 def find(query, kind=None, limit=8):
-    """Ranks instruments by how many query words (and synonyms) match id, name, tags and description. Installed first on ties."""
+    """Ranks instruments by how many query words (and synonyms) match id, name, tags and description. Prefer the new palette for common roles."""
     wanted = _words(query)
+    preferred = orchard.PREFERRED.get(" ".join(wanted) or query.strip())
     expanded = set(wanted)
     for w in wanted:
         expanded.update(x for s in SYNONYMS.get(w, []) for x in _words(s))
@@ -89,8 +93,11 @@ def find(query, kind=None, limit=8):
         hay = set(_words(" ".join([e["id"], e.get("name", ""), e.get("description", "")] + e.get("tags", []))))
         direct = sum(1 for w in wanted if w in hay)
         related = sum(1 for w in expanded - set(wanted) if w in hay)
-        if direct or related:
-            results.append((direct * 3 + related + (0.5 if e["status"] == "installed" else 0), e))
+        original = e["id"].startswith("orchard:")
+        priority = preferred and e["id"] == "orchard:" + preferred
+        if direct or related or priority or (original and query.strip() and query.strip() in e["ko"]):
+            bonus = 12 if priority else 1 if original and (direct or not wanted) else 0
+            results.append((direct * 3 + related + bonus + (0.5 if e["status"] == "installed" else 0), e))
     results.sort(key=lambda x: (-x[0], x[1]["id"]))
     return [dict(e, score=round(score, 1)) for score, e in results[:limit]]
 
@@ -306,6 +313,8 @@ def fetch(instrument_id, velocity=100, all_layers=False, quiet=False, refresh=Fa
     """Downloads a registry instrument (its SFZ map and only the samples it needs, or the library's archive once) and installs it in
     the catalog."""
     entry = get(instrument_id)
+    if entry["source"] == "orchard":
+        return orchard.materialize(entry) if entry["status"] != "installed" else entry
     if entry["status"] == "installed" and not refresh:
         return entry
     if refresh:
@@ -751,7 +760,20 @@ def resolve(use, auto_fetch=True):
         if not found:
             raise CatalogError(f"no instrument found in {ref[4:]}")
         return dict(found[0], status="installed")
+    # Legacy portable song files from the standalone bank. Prefer their original scan if present.
+    if ref.startswith(("local:orchard/", "local:glasshouse8/")) and ref not in load()["instruments"]:
+        slug = ref.split("/", 1)[1]
+        slug = {"willowpiano": "willow-piano", "lindencello": "linden-cello"}.get(slug, slug)
+        if slug in orchard.definitions():
+            ref = "orchard:" + slug
     entry = get(ref)
+    if ref.startswith("orchard:"):
+        if entry["status"] != "installed":
+            if not auto_fetch:
+                raise CatalogError(f"{ref} is not cached. Run instruments fetch {ref} first")
+            print(f"synthesizing {ref} locally ...", file=sys.stderr)
+            entry = orchard.materialize(entry)
+        return dict(entry, layers=layers or "all") if entry["kind"] == "melodic" else entry
     if entry["status"] != "installed":
         if not auto_fetch:
             raise CatalogError(f"'{ref}' is not downloaded yet (run: instruments fetch {ref})")

@@ -165,8 +165,9 @@ step is wrong if the grid is wrong.
   (`.transcribed.json`, `.mid`). Use it as a second opinion on tempo and form, or as the transcription to correct when the user
   has none - the method is the same.
 - `spec` preserves separate tracks. Inspect the generated instrument map before rendering. The roles are
-  `bells, lead, guitar, keys, bass, drums, pad, blip, drop` and default to the corresponding score voices
-  (keys uses piano, drums uses kit). Unrecognized names default to keys. `--voices guitar=...` overrides a role.
+  `bells, lead, guitar, keys, bass, drums, pad, blip, drop` and default to [Orchard](../compose-song/reference/instruments.md#orchard)
+  (keys uses willow-piano, drums uses gm-kit to preserve GM percussion). The normal NumPy and SciPy environment
+  can build these locally. Pass `--voices drums=synth:score-kit` for the old reduced drum map. Unrecognized names default to keys. `--voices guitar=...` overrides a role.
   To route an exact track name by onset bar, add this optional field to `song.json`:
   `"score_roles": {"Synth lead":{"lead":"*", "blip":"8,16", "pad":"9-12"}}`.
   The star covers unlisted bars and pickups. Other ranges must be disjoint. Only use a drop for an unbent

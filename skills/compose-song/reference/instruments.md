@@ -5,13 +5,50 @@ All commands: `python3 "${CLAUDE_PLUGIN_ROOT}/notewright.py" instruments <action
 | Action | Example | Does |
 |---|---|---|
 | `find` | `find warm pad`, `find drums --kind drums` | ranks every known instrument by id, name, tags and synonyms (piano→keys/upright, 808→sub/bass, …) |
-| `list` | `list --installed`, `list --kind drums` | all instruments (`status`: installed or available to download) |
+| `list` | `list --installed`, `list --kind drums` | all instruments (`status`: installed or available for synthesis or download) |
 | `info` | `info vsco2:harp` | regions (key ranges, root keys, sample files) and license |
-| `fetch` | `fetch vsco2:harp vsco2:timpani [--velocity 64] [--all-layers]` | downloads now (specs also download on first use) |
+| `fetch` | `fetch vsco2:harp vsco2:timpani [--velocity 64] [--all-layers]` | generates Orchard locally or downloads a library on first use |
 | `scan` | `scan "D:/Samples/MyPiano" --name mypiano` | registers instruments found in a folder on this computer |
 | `add` | `add local:boom D:/one-shots/boom.wav --root C2` | registers one WAV played chromatically from `root` |
 | `synth` | `synth my-key key.json` | makes an instrument from a voice written as numbers (below): no recording needed |
 | `remove` | `remove local:mypiano/rhodes` | forgets a scanned/added/downloaded instrument (files stay) |
+
+## Orchard
+
+New templates use `orchard:<slug>`. A voice is generated from equations and seeded noise in a separate Python
+process on the first check, render or explicit fetch. No recording, VST or sample server is required. The generator
+uses the same Python interpreter as the CLI. See the skill for NumPy and SciPy setup.
+The generated mono PCM and SFZ maps live in `NOTEWRIGHT_HOME/libraries/orchard-v1/<slug>/`.
+A cache hit only needs the standard library. Use `check --no-fetch` to prohibit new generation.
+`new --original-sounds` keeps the original template sounds. Explicit `synth:`, `local:`, SFZ and VSCO IDs still work.
+Search rankings can change, so save explicit IDs.
+
+Use `instruments find piano` or `instruments info orchard:studio-kit` even before synthesis.
+The full machine-readable list, ranges and key maps are in [orchard.json](../../../data/orchard.json).
+Melodic voices use all velocity layers by default on playback V3. Keep zones enabled.
+Most split at MIDI 80. Willow piano splits at 69 and 94, Linden cello at 73.
+For held notes, watch sample_seconds. The finite samples have no sustain loop.
+Use `orchard:willow-piano` and `orchard:linden-cello` for a chamber duet, `orchard:tine-ep` for soft comping,
+`orchard:clean-guitar` and `orchard:finger-bass` for a band, or `orchard:cloud-pad` and `orchard:silk-lead`
+for soft electronic lines. Select by role, register and genre.
+
+**Drums** use one-shot playback. Leave release at 8 seconds. Short MIDI notes still allow cymbals to ring.
+`studio-kit`, `break-kit` and `night-kit` have the same 54 keys with different brightness and decay.
+The kit suffixes below belong to these three sets. Consult `info` for the separate `world-kit` and `circuit-kit` maps.
+Imported MIDI uses `gm-kit` for keys 35–81, keeping bongos and congas distinct from alternate cymbal hits.
+
+| Sound | MIDI keys | Playing guidance |
+|---|---|---|
+| Closed hat | 42 / 60, soft 61 / 62, accent 65 | Alternate the two strikes. Vary dynamics on weak subdivisions. |
+| Half-open, open, foot | 63 / 64, 46 / 82, pedal 44, foot splash 66 | No automatic choke groups. Use 67 before a quick close. |
+| Ride | bow 51 / 68, soft 69 / 70, tip 84 | Leave space in the hat line while the ride leads. |
+| Ride accents | bell 53 / 71, soft bell 72, edge 59, wash 73, choke 77 | Reserve bell strikes for accents. |
+| Crash | 49 / 57, soft 74, dark 76, short 83, choke 75 | Choose a tail that clears the next phrase. |
+| Other metal | china 52, splash 55, reverse 81 | Mark a fill or transition. |
+
+For a model without audio input, inspect the kit's key map, the rendered song's zones and note counts, and the
+level and high-band reports from `render --listen --stems`. Compare phrases at equal loudness and report what was
+measured. Avoid repeated identical hits on every subdivision. No automatic round robin is applied.
 
 ## Sources
 

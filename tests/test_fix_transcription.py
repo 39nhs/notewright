@@ -363,7 +363,12 @@ class Draft(unittest.TestCase):
             self.assertFalse(Path(tmp, "fixed_notes.json").exists())
             ear.save_notes(os.path.join(tmp, "odd.json"), [("Lead", [ear.N(0, 2, 69, 100), ear.N(2, 2, 40, 100)]), ("Drums", [ear.N(0, 1, 77)])])
             self.assertIn("do not add up", run("trace", "--file", "odd.json"))
-            self.assertIn("77 by 37", run("spec", "--file", "odd.json", "--out", "odd.spec.json"))
+            self.assertNotIn("77 by 37", run("spec", "--file", "odd.json", "--out", "odd.spec.json"))
+            odd = json.loads(Path(tmp, "odd.spec.json").read_text(encoding="utf-8"))
+            self.assertEqual(odd["instruments"]["drums"], "orchard:gm-kit")
+            self.assertIn(" 77 @", odd["notes"]["Drums"])
+            self.assertIn("77 by 37", run("spec", "--file", "odd.json", "--out", "old.spec.json",
+                                           "--voices", "drums=synth:score-kit"))
             run("spec", "--file", "draft_notes.json")
             spec = json.loads(Path(tmp, "spec.json").read_text(encoding="utf-8"))
             self.assertEqual(sum(len(v.split(" | ")) for v in spec["notes"].values()), len(notes))
