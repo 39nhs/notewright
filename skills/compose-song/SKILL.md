@@ -72,6 +72,10 @@ Every command prints JSON. Data (instrument downloads, catalog, renderer build) 
      and existing instrument IDs unless asked to replace them. Use `instruments info orchard:studio-kit` to read the
      key map before programming cymbals. Choose a kit for the style, alternate related hits and leave room for tails.
      [Orchard](reference/instruments.md#orchard) covers GM imports, velocity layers and the local cache.
+   - For tuned 808s choose the [electronic bass presets](reference/instruments.md#electronic-bass).
+     Try `orchard:trap-808` or `orchard:drill-808` for slides. Give each slide deliberate note overlap.
+     These patches already lift the deep bass by about 40% in amplitude. Avoid doubling the boost or layering a second
+     long kick at the same pitch. Check the bass stem, kick attacks, sustained low end and master true peak.
    - The synthesis helpers under `scripts/orchard/` need NumPy and SciPy only on first use. Check with
      `python3 -c "import numpy, scipy"` in the CLI interpreter. Ask before installing on the user's computer
      (`python3 -m pip install numpy scipy`). If unavailable, keep cached voices or use the offline original template

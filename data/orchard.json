@@ -978,5 +978,165 @@
    "80": "triangle mute",
    "81": "triangle open"
   }
+ },
+ "boom-808": {
+  "number": 70,
+  "ko": "롱 808 킥",
+  "role": "길게 울리는 킥, MIDI 30에서 약 46 Hz",
+  "low": 22,
+  "high": 57,
+  "gm_program": 38,
+  "sample_rate": 32000,
+  "sample_seconds": 4,
+  "bassPreset": {
+   "glide": 0,
+   "release": 0.185,
+   "body": 1.4,
+   "shelfHz": 180
+  }
+ },
+ "clean-808": {
+  "number": 71,
+  "ko": "클린 808",
+  "role": "부드러운 저역과 긴 감쇠",
+  "low": 22,
+  "high": 57,
+  "gm_program": 38,
+  "sample_rate": 32000,
+  "sample_seconds": 5,
+  "bassPreset": {
+   "glide": 0,
+   "release": 0.105,
+   "body": 1.4,
+   "shelfHz": 180
+  }
+ },
+ "trap-808": {
+  "number": 72,
+  "ko": "트랩 808",
+  "role": "짧은 피치 하강과 둥근 배음",
+  "low": 22,
+  "high": 57,
+  "gm_program": 38,
+  "sample_rate": 32000,
+  "sample_seconds": 5,
+  "bassPreset": {
+   "glide": 0.072,
+   "release": 0.095,
+   "body": 1.4,
+   "shelfHz": 180
+  }
+ },
+ "spinz-808": {
+  "number": 73,
+  "ko": "스핀즈 계열 808",
+  "role": "짧고 선명한 타격과 포화음",
+  "low": 22,
+  "high": 57,
+  "gm_program": 38,
+  "sample_rate": 32000,
+  "sample_seconds": 4,
+  "bassPreset": {
+   "glide": 0.056,
+   "release": 0.079,
+   "body": 1.4,
+   "shelfHz": 180
+  }
+ },
+ "zay-808": {
+  "number": 74,
+  "ko": "제이 계열 808",
+  "role": "짧게 끊기는 거친 중저음",
+  "low": 22,
+  "high": 57,
+  "gm_program": 38,
+  "sample_rate": 32000,
+  "sample_seconds": 3,
+  "bassPreset": {
+   "glide": 0,
+   "release": 0.067,
+   "body": 1.4,
+   "shelfHz": 180
+  }
+ },
+ "drill-808": {
+  "number": 75,
+  "ko": "드릴 슬라이드 808",
+  "role": "겹친 음을 길게 미끄러뜨리는 저음",
+  "low": 22,
+  "high": 57,
+  "gm_program": 38,
+  "sample_rate": 32000,
+  "sample_seconds": 6,
+  "bassPreset": {
+   "glide": 0.148,
+   "release": 0.097,
+   "body": 1.4,
+   "shelfHz": 180
+  }
+ },
+ "phonk-808": {
+  "number": 76,
+  "ko": "퐁크 808",
+  "role": "강한 클리핑과 선명한 배음",
+  "low": 22,
+  "high": 57,
+  "gm_program": 39,
+  "sample_rate": 32000,
+  "sample_seconds": 4.5,
+  "bassPreset": {
+   "glide": 0.049,
+   "release": 0.071,
+   "body": 1.4,
+   "shelfHz": 180
+  }
+ },
+ "hardstyle-kick": {
+  "number": 77,
+  "ko": "하드스타일 킥",
+  "role": "짧은 타격과 음정이 있는 거친 꼬리",
+  "low": 22,
+  "high": 57,
+  "gm_program": 38,
+  "sample_rate": 32000,
+  "sample_seconds": 1.2,
+  "bassPreset": {
+   "glide": 0,
+   "release": 0.092,
+   "body": 1.4,
+   "shelfHz": 180
+  }
+ },
+ "future-bass": {
+  "number": 78,
+  "ko": "퓨처 베이스",
+  "role": "부드러운 시작, 느리게 흔들리는 배음",
+  "low": 22,
+  "high": 57,
+  "gm_program": 39,
+  "sample_rate": 32000,
+  "sample_seconds": 6,
+  "bassPreset": {
+   "glide": 0.064,
+   "release": 0.163,
+   "body": 1.4,
+   "shelfHz": 180
+  }
+ },
+ "breakcore-bass": {
+  "number": 79,
+  "ko": "브레이크코어 베이스",
+  "role": "빠른 맥놀이와 거친 리듬 저음",
+  "low": 22,
+  "high": 57,
+  "gm_program": 39,
+  "sample_rate": 32000,
+  "sample_seconds": 4.5,
+  "bassPreset": {
+   "glide": 0.038,
+   "release": 0.063,
+   "body": 1.4,
+   "shelfHz": 180
+  }
  }
 }

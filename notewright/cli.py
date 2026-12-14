@@ -33,6 +33,8 @@ def _brief(entry):
             out["range"] = f"{entry['low']}-{entry['high']}"
             out["program"] = entry["gm_program"]
         out["sampleRate"] = entry["sample_rate"]
+        if "bassPreset" in entry:
+            out["bassPreset"] = entry["bassPreset"]
     if keys:
         lo, hi = min(r["lo"] for r in entry["regions"]), max(r["hi"] for r in entry["regions"])
         out["range"] = f"{note_name(lo)}-{note_name(hi)} ({lo}-{hi})"

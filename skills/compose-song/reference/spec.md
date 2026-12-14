@@ -48,6 +48,7 @@ Their values (and the values below) are format samples: take tempo, key, meter, 
 
 | Form | Meaning |
 |---|---|
+| `"orchard:trap-808"`, `"orchard:drill-808"` | [Electronic bass](instruments.md#electronic-bass) with preset glide and low shelf. Override `glide` or `effects.EqLowDb` on the track. |
 | `"orchard:willow-piano"`, `"orchard:studio-kit"` | new song defaults, generated locally on first use. See [Orchard](instruments.md#orchard) for dependencies and cymbal keys. V3 melodic voices load all layers unless explicitly set to one. |
 | `"synth:pad"` | built-in synth (no download): `sub-bass saw-bass saw-lead square-lead pad epiano organ bell pluck piano-synth`, `drum-kit`; the `score-*` set (`score-lead score-guitar score-piano score-bass score-bells score-pad score-blip score-drop score-kit`) |
 | `"vsco2:harp"` | VSCO 2 CE orchestral instrument, downloaded on first use (`instruments find` lists ids) |
