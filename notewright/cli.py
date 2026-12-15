@@ -10,6 +10,7 @@ from pathlib import Path
 
 from . import __version__, catalog, engine, export, listen, midi, midiread, mml, musiccheck, musicxml, paths, spec as specs, synthkit
 from . import orchard, taste
+from . import references
 from .notes import name as note_name
 
 EXAMPLES = paths.PLUGIN_DIR / "examples"
@@ -119,6 +120,15 @@ def _music(meta):
     return report
 
 
+def _setup_report(result, args):
+    info = {"decoder": references.analysis.decoder(), "audio": bool(result.get("runtime")),
+            "scores": ["mid", "midi", "musicxml", "xml"], "listeningAndSearch": "host"}
+    report = dict(result, references=info)
+    if not args.technical:
+        report["taste"] = taste.brief()
+    _print(report)
+
+
 def cmd_setup(args):
     """Start-of-work check that fixes what it can: Python, data and temp folders, the renderer (a test render on each installed
     runtime, keeping the fastest that works), built-in instruments, downloads, MuseScore. Cached until the environment changes."""
@@ -130,7 +140,7 @@ def cmd_setup(args):
         try:
             saved = json.loads(cache.read_text(encoding="utf-8"))
             if saved.get("fingerprint") == fingerprint and saved["result"].get("ok"):
-                _print(dict(saved["result"], cached=True, taste=taste.brief()))
+                _setup_report(dict(saved["result"], cached=True), args)
                 return 0
         except (OSError, ValueError, KeyError):
             pass
@@ -192,7 +202,7 @@ def cmd_setup(args):
     result = {"ok": ok, "version": __version__, "runtime": rt.get("runtime"), "checks": checks, "actions": actions, "cached": False}
     if ok:
         cache.write_text(json.dumps({"fingerprint": fingerprint, "result": result}, ensure_ascii=False), encoding="utf-8")
-    _print(dict(result, taste=taste.brief()))
+    _setup_report(result, args)
     return 0 if ok else 1
 
 
@@ -343,9 +353,8 @@ def _templates():
 
 def cmd_new(args):
     target = Path(args.path)
-    if not args.template:                   # no default: a default template is copied into every song (styles.md)
-        _print({"ok": False, "error": "choose a template with --template: the one nearest the style card you picked "
-                 "(skills/compose-song/reference/styles.md); its values are samples to change, not defaults",
+    if not args.template:
+        _print({"ok": False, "error": "choose a template with --template",
                  "templates": _templates()})
         return 2
     if target.exists() and not args.force:
@@ -391,7 +400,10 @@ def _summary(song, meta):
 
 def cmd_check(args):
     song, meta = _compile(args.spec, auto_fetch=not args.no_fetch)
-    _print(dict(_summary(song, meta), ok=True, music=_music(meta)))
+    result = dict(_summary(song, meta), ok=True)
+    if not args.technical:
+        result["music"] = _music(meta)
+    _print(result)
     return 0
 
 
@@ -628,9 +640,9 @@ def cmd_render(args):
         if report.get("parts"):
             result["stems"] = [{k: p[k] for k in ("name", "kind", "file", "notes", "rmsDb", "peakDb", "lufs", "bands") if k in p} for p in report["parts"]]
         full = start is None and length is None
-        result["advice"] = _advice(report, meta, sections, per_second if full else None,
+        result["advice"] = [] if args.technical else _advice(report, meta, sections, per_second if full else None,
                                    args.tail if args.tail is not None else output.get("tail", 2.0))
-        if previous and previous.get("range") == range_key:
+        if not args.technical and previous and previous.get("range") == range_key:
             result["changes"] = _changes(previous, report, sections, result["advice"])
         (out_dir / "report.json").write_text(json.dumps(dict(report, perSecond=per_second, sections=sections, range=range_key,
                                                              advice=result["advice"]), indent=1), encoding="utf-8")
@@ -639,6 +651,9 @@ def cmd_render(args):
             heard = _listen(Path(report["out"]), out_dir, meta=meta, start_beat=range_start, end_beat=range_end, stems_dir=out_dir / "stems" if args.stems else None,
                             score=False)
             result["listen"] = {k: heard[k] for k in ("sections", "findings", "audibility", "stems", "changes") if heard.get(k)}
+            if args.technical:
+                result["listen"].pop("findings", None)
+                result["listen"].pop("changes", None)
             for s in result["listen"].get("sections", []):
                 for key in ("from", "to", "top", "seconds"):
                     s.pop(key, None)
@@ -664,7 +679,8 @@ def cmd_render(args):
         result["files"]["credits"] = str(export.write_credits(meta, out_dir / "CREDITS.md"))
     result["files"]["songJson"] = str(song_path)
     result["summary"] = _summary(song, meta)
-    result["music"] = _music(meta)
+    if not args.technical:
+        result["music"] = _music(meta)
     _print(result)
     return 0
 
@@ -759,6 +775,7 @@ def main(argv=None):
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("doctor", help="check Python, .NET/Mono, the renderer build, instrument downloads and MuseScore")
     p = sub.add_parser("setup", help="start-of-work check that fixes what it can (test render on each runtime, keeps the fastest that works); cached")
+    p.add_argument("--technical", action="store_true", help="omit legacy taste, craft and mix advice")
     p.add_argument("--force", action="store_true", help="run every check again instead of using the cached result")
     p = sub.add_parser("taste", help="link a local listening log or record personal composition feedback")
     actions = p.add_subparsers(dest="action", required=True)
@@ -783,12 +800,14 @@ def main(argv=None):
     p = sub.add_parser("new", help="start a spec from a template")
     p.add_argument("path")
     p.add_argument("--original-sounds", action="store_true", help="keep the example's original instruments instead of Orchard")
-    p.add_argument("--template", help="the example nearest your style card (run 'new <path>' alone to list them)")
+    p.add_argument("--template", help="an example spec (run 'new <path>' alone to list them)")
     p.add_argument("--force", action="store_true")
     p = sub.add_parser("check", help="compile a spec without rendering; prints a summary and warnings")
+    p.add_argument("--technical", action="store_true", help="omit legacy taste, craft and mix advice")
     p.add_argument("spec")
     p.add_argument("--no-fetch", action="store_true", help="fail instead of downloading missing instruments")
     p = sub.add_parser("render", help="render a spec to WAV (+ MIDI and MusicXML score)")
+    p.add_argument("--technical", action="store_true", help="omit legacy taste, craft and mix advice")
     p.add_argument("spec")
     p.add_argument("--out", help="output folder (default <spec folder>/out/<title>)")
     p.add_argument("--name", help="file name stem (default: the title)")
@@ -864,11 +883,16 @@ def main(argv=None):
     for stream in (sys.stdout, sys.stderr):   # JSON is UTF-8 even where the console code page is not (cp949, cp1252)
         if hasattr(stream, "reconfigure") and (stream.encoding or "").lower().replace("-", "") != "utf8":
             stream.reconfigure(encoding="utf-8", errors="backslashreplace")
+    references.add_parser(sub)
     args = parser.parse_args(argv)
     handlers = {"doctor": cmd_doctor, "setup": cmd_setup, "instruments": cmd_instruments, "new": cmd_new, "check": cmd_check, "render": cmd_render,
                 "convert": cmd_convert, "plugins": cmd_plugins, "midi": cmd_midi, "tempo": cmd_tempo, "mml": cmd_mml,
                 "listen": cmd_listen, "taste": cmd_taste}
     try:
+        if args.command == "refs":
+            result = references.run(args)
+            _print(result)
+            return 0 if result["ok"] else 2
         return handlers[args.command](args)
     except (specs.SpecError, catalog.CatalogError, engine.EngineError, mml.MmlError, listen.ListenError, RuntimeError, FileNotFoundError,
             ValueError) as error:

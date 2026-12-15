@@ -1,7 +1,6 @@
 """Craft checks: the shape of a song per section, and the habits that make machine-written songs monotonous — one vocal rhythm in
 every bar, a line that stops at every bar line, a melody that walks the scale or circles the tonic, a bass that only plays roots,
-one drum bar for the whole song, stepwise and stock progressions. The thresholds are the ones skills/compose-song/reference/
-songwriting.md explains; they are measurements to compare with the plan, not a grade. Bars are 1-based bars of the song."""
+one drum bar for the whole song, stepwise and stock progressions. The checks are optional measurements. Bars are 1-based bars of the song."""
 import bisect
 import re
 from collections import Counter
@@ -353,8 +352,8 @@ def check(meta):
     if len(song.chords) >= 16:
         lengths = {round(e - b, 2) for b, e, _, _ in song.chords[:-1]}
         if len(lengths) == 1:
-            warn("harmony-rhythm-flat", f"all {len(song.chords)} chords last {lengths.pop():g} beats: change the harmonic rhythm "
-                                        "between sections (two a bar, one held over two bars, a push into the chorus)")
+            warn("harmony-rhythm-flat", f"all {len(song.chords)} chords last {lengths.pop():g} beats. "
+                                        "Even spacing can anchor the groove. Keep it when the phrase flows.", "info")
     if song.chords:
         _progressions(song, warn)
 

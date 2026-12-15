@@ -114,7 +114,7 @@ claude.ai 채팅·Cowork에서는 **Customize → Plugins**에서 마켓플레�
 ## 명령어 (Claude가 쓰는 CLI, 직접 써도 됨)
 
 ```bash
-python3 notewright.py setup                               # 환경 점검·수정 + 렌더러 빌드와 시험 렌더(첫 실행 시 C# 컴파일러 자동 다운로드), 결과 캐시
+python3 notewright.py setup --technical                               # 환경 점검·수정 + 렌더러 빌드와 시험 렌더(첫 실행 시 C# 컴파일러 자동 다운로드), 결과 캐시
 python3 notewright.py instruments info orchard:studio-kit  # 합성 전에도 타격음 건반표 확인
 python3 notewright.py instruments fetch orchard:willow-piano orchard:linden-cello  # 로컬 합성
 python3 notewright.py instruments find warm pad           # 악기 검색
@@ -131,65 +131,26 @@ python3 notewright.py listen take.wav --bars 9-12         # 9-12마디 확대: �
 결과물: `<스펙 폴더>/out/<제목>/` 에 `<제목>.wav`, `.mid`, `.musicxml`(+`.pdf`), `report.json`, `stems/`, `unity/`.
 사용자 데이터(다운로드한 악기, 카탈로그, 빌드된 렌더러)는 `~/.notewright`(`NOTEWRIGHT_HOME`으로 변경).
 
-스펙 형식과 작곡/믹싱 가이드: [compose-song 스킬](skills/compose-song/SKILL.md) ·
-[spec](skills/compose-song/reference/spec.md) · [instruments](skills/compose-song/reference/instruments.md) ·
-[mixing](skills/compose-song/reference/mixing.md) · [composition](skills/compose-song/reference/composition.md) ·
-[styles](skills/compose-song/reference/styles.md) · [songwriting](skills/compose-song/reference/songwriting.md) ·
-[listening](skills/compose-song/reference/listening.md).
-곡은 요청과 레퍼런스 또는 스타일 카드에서 출발해 [songwriting.md](skills/compose-song/reference/songwriting.md)의 순서(설계표 → 훅 → 선율 → 파트 → 구간 연결 →
-`check`로 재고 고치기)로 씁니다.
-예제(스타일 카드별 템플릿): [pop](examples/pop.json) · [orchestral](examples/orchestral.json) · [mathrock](examples/mathrock.json) ·
-[bossa](examples/bossa.json) · [ambient](examples/ambient.json) · [blues](examples/blues.json) · [folk68](examples/folk68.json).
-예제의 템포·조·화성·악기는 그 카드의 선택일 뿐 기본값이 아닙니다.
+## 좋아하는 곡을 작곡에 활용하기
 
-### 개인별 평가 기록 연결
+[레퍼런스 스킬](skills/reference-library/SKILL.md)은 곡을 분석하고 [작곡 스킬](skills/compose-song/SKILL.md)은
+이번 요청과 맞는 기법과 평가만 참고합니다. “이 두 곡을 기억해 줘. 첫 곡에서 반주가 비는 부분이 좋아”처럼
+말하면 됩니다. 곡이나 구간의 특징과 사용자가 실제로 좋아한 요소를 따로 보관합니다.
 
-```
-python notewright.py taste link "owner-taste.md"
-python notewright.py taste add "선율의 같은 끝맺음이 반복됨" --song "곡 이름" --watch 321
-python notewright.py taste show
-python notewright.py taste unlink
+```sh
+python notewright.py refs add "A.mp3" "B.mid" --tags "피아노 발라드"
+python notewright.py refs resume
+python notewright.py refs compare
+python notewright.py refs show 1
+python notewright.py refs ideas "잔잔한 피아노 곡" --project "산책" --tags "피아노"
 ```
 
-`link`는 사용자가 지정한 UTF-8 Markdown 또는 텍스트 파일의 경로를 개인 데이터 폴더의 `taste.json`에 저장합니다.
-`setup`은 매번 해당 파일을 다시 읽고 최근 로컬 평가도 함께 출력합니다. 연결한 뒤에는 `setup`과 `taste`의 출력에
-개인 기록이 들어가므로 공개 로그에 올리지 마세요. 연결 원본은 읽기 전용이며 `add`는 이 컴퓨터의 개인 기록에만 추가합니다.
-`unlink`는 원본과 로컬 평가를 보존하고 외부 파일 연결을 끊습니다. `NOTEWRIGHT_HOME`마다 구성이 독립적입니다.
+등록할 때 곡 ID가 발급됩니다. 평가는 곡 안의 항목 ID, 결과물에 대한 반응은 작업 ID에 연결합니다.
+`refs ideas ... --off`로 이번 작업의 취향 조회를 끕니다. `refs history "산책"`에서 적용한 항목과 구간을 확인합니다.
+`setup`, `check`, `render`의 `--technical` 옵션은 예전 작법 조언과 평가를 생략합니다.
+기존 명령과 `taste show`로 이전 진단과 평가 로그를 따로 볼 수 있습니다.
 
-`--watch`와 이전 이름 `--avoid`는 음형의 반복을 살펴봅니다. `music.tasteReview.usage`에서 구간과 성부별로
-실제 음과 축약한 선율을 구분합니다. 한 번 나온 순차 진행을 지우거나 검사 결과를 0으로 맞출 필요가 없습니다.
-[화성 다변화 지침](skills/compose-song/reference/styles.md#74-phrase-alternatives)은 같은 선율과 박자 위에서
-여러 진행을 비교하고, 코드가 바뀌어도 분산화음 반주가 계속 같은 모양인지 점검합니다.
-[사용 범위와 한계](skills/compose-song/reference/taste.md)를 참고하세요.
-
-### 한 소절 안에서 화성이 빠르게 바뀌는 곡
-
-“멜로디와 드럼은 유지하고 후렴 화성만 휙휙 바꿔줘”처럼 요청하면
-[빠른 화성 전개 지침](skills/compose-song/reference/rapid-harmony.md)을 사용합니다.
-내성의 반음 이동, 차용화음, 일시적인 전조, 대리화음 등으로 목적지까지 가는 경로를 세 가지로 구상합니다.
-
-```
-python skills/compose-song/scripts/style.py draw --rapid --lock hook --lock pulse
-python skills/compose-song/scripts/style.py harmony "Eb Ebaug Eb6 Eb7 | Abmaj7:2 Gm7b5 C7b9 | Fm9:2 Bb7:2 | Ebmaj9:4" --per 1 --beats 16
-```
-
-두 번째 명령은 악보에 쓰기 전 16박에 화음 10개가 맞게 들어가는지 확인합니다. 첫 화음을 포함하며
-같은 음 구성의 반복과 베이스만 달라지는 전위는 화음 수를 늘리지 않습니다. 실제 연주 음표는 별도로 확인합니다.
-
-### 같은 장르에서 다른 곡 쓰기
-
-새 곡은 [작곡 지침](skills/compose-song/reference/styles.md#04-three-directions)에 따라 리듬·훅·화성·악기 역할·형식·강약 전개를
-세 방향으로 구상합니다. 사용자가 지정한 조건을 유지하면서 최근 곡과 가급적 네 가지 이상 다르게 씁니다.
-채보와 기존 곡 수정에는 원래 설계를 유지합니다.
-
-```
-python skills/compose-song/scripts/style.py draw --lock form
-python skills/compose-song/scripts/style.py compare old.mid "Lead" new.mid "Theme"
-```
-
-첫 명령은 형식을 유지합니다. 결과의 `seed`와 옵션을 기록하면 `--seed`로 재현할 수 있고, 다음 곡에서는 선택한
-`code`를 `--avoid`로 최대 세 개까지 제외할 수 있습니다. 두 번째 명령은 MIDI 트랙에서 다섯 음의 음정 간격과
-시작 간격이 일치하는 위치를 찾습니다. 전체 곡의 유사도는 악보와 `check`의 구간별 변화도 함께 보며 판단합니다.
+[스펙 형식](skills/compose-song/reference/spec.md) · [악기](skills/compose-song/reference/instruments.md)
 
 ## 구조
 
@@ -207,7 +168,10 @@ python skills/compose-song/scripts/style.py compare old.mid "Lead" new.mid "Them
 
 ## 네트워크와 파일
 
-플러그인은 아래만 내려받고, 사용자 데이터를 외부로 보내지 않습니다.
+개인 기록은 `NOTEWRIGHT_HOME/reference-taste.sqlite`(기본 폴더 `~/.notewright`)에 저장합니다.
+원본은 복제하지 않습니다. 압축 음원은 설치된 FFmpeg 또는 imageio-ffmpeg로 임시 WAV를 만들고 분석 뒤 제거합니다.
+직접 청취와 웹 검색은 호스트의 기능을 사용합니다. 검색할 때는 공개 곡명과 아티스트 등 식별 정보만 사용합니다.
+CLI는 곡 링크를 열거나 개인 기록을 전송하지 않습니다. 악기와 도구의 다운로드 대상은 아래와 같습니다.
 
 - Mono·.NET Framework로 렌더할 때만, 첫 렌더에 C# 컴파일러 Roslyn 4.8.0 패키지 1회 —
   `https://api.nuget.org/v3-flatcontainer/microsoft.net.compilers.toolset/` (.NET SDK는 자체 컴파일러를 써서 받지 않음)

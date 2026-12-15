@@ -3,13 +3,12 @@
 A spec is JSON; `//` and `/* */` comments and trailing commas are allowed. Times are in **beats** (quarter notes) unless a
 key says `bar`. Bars are 1-based, beats are 0-based. Unknown keys are errors, so typos are caught by `check`.
 Working examples in `${CLAUDE_PLUGIN_ROOT}/examples/`: `pop`, `orchestral`, `mathrock`, `bossa`, `ambient`, `blues`, `folk68`.
-Their values (and the values below) are format samples: take tempo, key, meter, chords and sounds from a style card
-([styles.md](styles.md)).
+Values below illustrate the format.
 
 ```jsonc
 {
   "title": "…",                      // also the output file name
-  "bpm": 132,                        // 10-60000 (sample value: take it from your style card)
+  "bpm": 132,                        // 10-60000
   "meter": 3,                        // beats per bar (x/4 time); 6/8, 7/8 … with meterChanges
   "key": "E dorian",                 // score key signature only ("F# major", "Bb", "Em", "G mixolydian"); notes are always absolute
   "playbackVersion": 3,              // engine sound version (default 3: every feature below; 2 or 1 only to match an older song)
@@ -32,7 +31,7 @@ Their values (and the values below) are format samples: take tempo, key, meter, 
   "variationSeed": 7,                           // seed for notes' "skip" chances
   "keys":   [ {"bar": 17, "key": "C# minor"} ], // key changes (metadata), "chords": [ {"bar": 1, "chord": "i"} ] (metadata)
   "meterChanges": [ {"bar": 9, "numerator": 7, "denominator": 8, "grouping": "2+2+3"} ],  // time signature metadata
-  // craft checks (check → music.shape / music.craft, see songwriting.md)
+  // craft checks (check → music.shape / music.craft)
   "lead": "vox",                                // the track that carries the tune; default: the busiest one-note-at-a-time
                                                 // Melody track, preferring names like vox, vocal, lead, melody;
                                                 // named vox/vocal/voice/sing = sung, else an instrument

@@ -1,8 +1,7 @@
 // Style card I (blues shuffle): 96 BPM swung, 12-bar blues in Bb, walking bass, rock organ, driven lead.
 // A 12-bar blues in Bb with dominant 7th chords, swung eighths (swing 0.33),
 // the shuffle groove, a walking bass, a rock organ and a driven lead that answers itself (call and response with b3 and b7).
-// Its values are this card's choices, not defaults: take tempo, key, meter, chords and sounds from your own card
-// (skills/compose-song/reference/styles.md).
+// Example values illustrating the format.
 {
   "title": "Rust On The Rails",
   "bpm": 96,

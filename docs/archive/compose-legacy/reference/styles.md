@@ -224,8 +224,9 @@ Specify whether numbers describe melody degrees, chord roots or the sounding bas
 can sing over one C chord, a change from Am to C, or C–Dm–Em. An inversion can change only the bass.
 The stock loop checker counts minor-key chords from the relative major. Personal melody checks use the local key.
 
-For variety or reharmonization start with [phrase alternatives](#74-phrase-alternatives). Reserve
-[rapid harmony](rapid-harmony.md) and `draw --rapid` for explicitly faster harmonic rhythm.
+For a requested change of progression, see [phrase alternatives](#74-phrase-alternatives).
+Keep the existing pace unless the current request explicitly asks for [rapid harmony](rapid-harmony.md)
+with `draw --rapid`. The families below are options. A stable loop may support the whole song.
 
 ### 7.1 Families to try
 
@@ -274,7 +275,7 @@ Examples in C major are format samples: change the target chord, lengths and key
 | `progression-same-loop` | different section kinds share a loop or rotation | keep a deliberate return, vary a contrasting answer |
 | `progression-diatonic` | at least 3 sections and 12 changes all in key, info only | stay in key when it fits |
 | `progression-cliche` | stock figure across several sections | check its role in each one |
-| `harmony-rhythm-flat` | 16+ chords, all the same length | consider a longer arrival if the line needs it |
+| `harmony-rhythm-flat` | 16+ chords, all the same length | info only. Regular chord lengths can anchor the groove |
 
 Stock loops counted: 1-2-5 (2-5-1 as a cadence is not), 4-3, 3-2, 4-5-3-6, 1-5-6-4 (any rotation, so 6-4-1-5 too), 1-6-4-5.
 They are not bad sounds; they are bad when every song and every section comes back to them. Borrowed sections
@@ -295,7 +296,7 @@ They are not bad sounds; they are bad when every song and every section comes ba
    For requested examples render the same passage at matched level, label the choices and list the chords.
 5. Keep the clearest version. A recurring theme can keep its harmony. A new answer or final chord may provide
    enough contrast. Leave room for a long arrival. Write the changes into the actual notes and chord map, then
-   check both. Save rapid changes for a deliberate accent unless requested throughout.
+   check both. Use rapid changes only where the listener requests them.
 6. Do not move a whole progression from a song except as the reference's borrowed passage (section 0).
 
 ## 8. Drums per section
@@ -475,8 +476,8 @@ Read styles.md 0 and 0.4. Preserve the brief and any requested reference traits.
 choose one by fit and contrast with recent songs, and record it. Keep the existing direction on revisions.
 Follow songwriting.md. Plan sections, bars, energy, roles, register, entry and harmonic rhythm before writing notes.
 Try three rhythms for the central idea. Write phrases by hand. Give each part a job and each return a reason.
-For rapid changes use rapid-harmony.md. Keep the hook steady and time the moving harmony before arranging it.
-Use the rising pop chorus, held syllables and busy final return only where they fit. Keep loops seamless.
+Keep useful repetition and a clear lead. Leave space on a return. Keep loops seamless.
+Only an explicit request for faster harmonic changes activates rapid-harmony.md for that passage.
 Count beats, run check, compare music.shape with the plan and recent songs, and investigate craft warnings.
 Compare corresponding MIDI lines when available. Fix unintended repetition and recheck up to three times.
 Use mixing.md for sound and styles.md 7–9 for harmony, drums and genres.
