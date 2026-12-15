@@ -1009,7 +1009,7 @@ def _findings(bars, sections, audibility, stems, tempo, tuning, from_spec, layer
                 f"bars {run[0]['bar']}-{run[-1]['bar']} sound almost the same as earlier bars ({len(run)} bars in a row)",
                 {"sameAs": [r["sameAs"] for r in run][:16]},
                 ["change something every 4-8 bars: a fill, a counter-melody, drop or add one part, a different bass rhythm",
-                 "vary the melody's second half (craft.py's rules in songwriting.md)"])
+                 "vary the melody's second half"])
         run = []
     # level jumps and holes inside the song
     levels = [b["levelDb"] for b in bars if b["levelDb"] is not None]

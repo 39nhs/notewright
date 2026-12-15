@@ -1,7 +1,6 @@
 """Craft checks: the shape of a song per section, and the habits that make machine-written songs monotonous — one vocal rhythm in
 every bar, a line that stops at every bar line, a melody that walks the scale or circles the tonic, a bass that only plays roots,
-one drum bar for the whole song, stepwise and stock progressions. The thresholds are the ones skills/compose-song/reference/
-songwriting.md explains; they are measurements to compare with the plan, not a grade. Bars are 1-based bars of the song."""
+one drum bar for the whole song, stepwise and stock progressions. The checks are optional measurements. Bars are 1-based bars of the song."""
 import bisect
 import re
 from collections import Counter

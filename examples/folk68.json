@@ -1,8 +1,7 @@
 // Style card H (folk 6/8): dotted quarter 70, G mixolydian I–bVII–IV, pluck arpeggio, drone, frame drum, fiddle.
 // G mixolydian (I–bVII–IV: G F C), 6/8 felt in two (dotted quarter = 70, i.e.
 // 105 quarter-note BPM), a plucked guitar arpeggio, a reedy organ drone, a frame-drum grid in eighths and a fiddle-like lead.
-// Its values are this card's choices, not defaults: take tempo, key, meter, chords and sounds from your own card
-// (skills/compose-song/reference/styles.md).
+// Example values illustrating the format.
 {
   "title": "Fieldstone Wall",
   "bpm": 105,

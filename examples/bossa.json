@@ -1,8 +1,7 @@
 // Style card B (bossa nova): 138 BPM two-beat feel, F major ii–V chains, rim clave, pluck comping, soft mix.
 // The ii–V chains use 7th chords and m7b5; a 2-bar clave on the rim, a nylon-like pluck comping on the off-beats and a
 // root–fifth bass.
-// Its values are this card's choices, not defaults: take tempo, key, meter, chords and sounds from your own card
-// (skills/compose-song/reference/styles.md).
+// Example values illustrating the format.
 {
   "title": "Harbour Window",
   "bpm": 138,
