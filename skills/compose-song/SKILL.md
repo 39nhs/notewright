@@ -17,7 +17,9 @@ description: Compose, arrange, mix or render a song, melody, BGM, loop or score 
    선율, 리듬, 화성, 음색 중 떠오르는 재료로 짧게 만든다. 참고곡에서 얻은 기법은 새 소재에 응용한다.
 3. **편곡**. [스펙 형식](reference/spec.md)에 맞춰 JSON으로 적고 `instruments find <검색어>`로 소리를 고른다.
    스케치를 재생하며 구간을 잇고 곡 전체로 확장한다. `render "song.json" --technical --preview`로 확인할 수 있다.
-   [악기 문서](reference/instruments.md)에서 지원하는 악기와 라이선스를 확인한다. 추가 소프트웨어 설치는 사용자 동의를 받는다.
+   [악기 문서](reference/instruments.md)에서 악기와 라이선스를 확인한다. VST3는 Windows x64만 지원한다.
+   Orchard가 있는 버전에서 첫 합성에는 NumPy와 SciPy가 필요하다. 없다면 사용자 동의를 받고 같은 Python에서
+   `python -m pip install numpy scipy`로 설치한다. 설치가 어려우면 내장 음원이나 이미 생성된 악기를 쓴다.
 4. **확인과 전달**. `check "song.json" --technical`로 형식을 확인하고 `render "song.json" --technical --listen --credits`로 출력한다.
    들을 수 있으면 재생해 보고, 어려우면 구간별 레벨·음색·어택과 음 누락, 피크를 확인해 의도와 비교한다.
    소리의 균형을 다듬고 결과물과 필요한 크레딧을 전달한다. 기본 출력은 WAV, MIDI, MusicXML이다.
