@@ -1,6 +1,6 @@
 {
   "name": "notewright",
-  "version": "0.3.33",
+  "version": "0.3.34",
   "description": "Save favorite songs, compare local audio and scores and recall relevant techniques and feedback for new projects. Compose, arrange and mix songs with the com.graze.music engine (playback V3) and export WAV, stems, MIDI, MusicXML/PDF score, Unity song folders and game MML (Mabinogi, Lost Ark). Checks the music before rendering (key, clashes, ranges), analyses every render (loudness, frequency bands, width, masking), listens to renders, recordings and sound effects (sections, energy, buried tracks, findings with fixes) and estimates a score from audio, generates accompaniment from chords, supports polymeter and reads reference MIDI and audio. A second skill corrects an automatic transcription (MIDI) against its recording: missing and wrong notes, octaves, tempo and bar lines, consistent instruments. A dedicated match-timbre skill estimates voices and fits synthesis controls to aligned audio with resumable checkpoints. Generates Orchard instruments locally from code and finds other instruments automatically (built-in synths, VSCO 2 CE orchestral samples) or uses SFZ/WAV instruments on your computer; on Windows x64 also installed VST3 instruments and effects.",
   "author": {"name": "39nhs"},
   "homepage": "https://github.com/39nhs/notewright",

@@ -162,13 +162,13 @@ def _ideas(db, a):
     result, used, families = [], set(), set()
     for _, _, _, r in sorted(candidates, reverse=True):
         idea = r["idea"] or r["quote"]
-        if idea in used or (r["state"] == "suggestion" and r["family"] in families):
+        if idea in used or (not a.all and r["state"] == "suggestion" and r["family"] in families):
             continue
         used.add(idea)
         families.add(r["family"])
         result.append({k: r[k] for k in ("id", "song", "title", "edition", "via", "location", "detail", "idea",
                                          "certainty", "state", "quote", "project", "url") if r[k]})
-        if len(result) >= a.limit:
+        if not a.all and len(result) >= a.limit:
             break
     return {"enabled": True, "ideas": result}
 
@@ -322,7 +322,9 @@ def add_parser(sub):
     p.add_argument("brief")
     p.add_argument("--project", default="")
     p.add_argument("--tags", default="")
-    p.add_argument("--limit", type=int, choices=range(1, 21), default=4)
+    count = p.add_mutually_exclusive_group()
+    count.add_argument("--limit", type=int, choices=range(1, 21), default=4, help="how many matches, one idea per song")
+    count.add_argument("--all", action="store_true", help="every match, with no limit in total or per song")
     p.add_argument("--off", action="store_true")
     review.add_argument("state", choices=STATES)
     review.add_argument("--quote", default="")
