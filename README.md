@@ -97,6 +97,8 @@ NumPy, SciPy와 FFmpeg 또는 imageio-ffmpeg가 필요하다.
 어느 런타임이든 바이트 단위로 같은 소리를 냅니다(엔진 테스트를 Mono와 .NET 양쪽에서 실행). .NET SDK가 있으면 먼저 쓰고,
 .NET Framework나 Mono보다 약 2배 빠릅니다. 작업을 시작할 때 Claude가 `setup`으로 환경을 점검하고 고칩니다: 설치된 런타임마다 시험 렌더를 해서 잘 되는 것 중 가장 빠른 것을 고르고(깨진 설치는 건너뜀), 폴더 쓰기 권한·여유 공간·다운로드 경로를 확인하며, 결과는 환경이 바뀔 때까지 캐시합니다. 런타임이 없어도 MIDI와 악보는 만들 수 있습니다(`render --score-only`).
 PDF 악보는 선택 사항: [MuseScore](https://musescore.org).
+필요할 때만 쓰는 채보 모델(피아노 Transkun, 여러 악기 muScriptor small)도 선택 사항:
+[PC 사양별 설치 안내](skills/fix-transcription/reference/transcribers.md).
 
 Claude Code에서:
 ```
@@ -195,6 +197,8 @@ CLI는 곡 링크를 열거나 개인 기록을 전송하지 않습니다. 악�
 - `fix-transcription` 스킬의 보조 스크립트는 numpy·scipy를 씁니다(그림은 matplotlib). 플러그인이 직접 받지는 않고, 없으면 스킬 안내에 따라
   Claude가 내 컴퓨터에서는 설치 명령(`python3 -m pip install numpy scipy`, `https://pypi.org`)을 알려 주고 물어본 뒤에, 일회용 실행 환경에서는 직접 설치합니다.
   작곡·렌더(`notewright.py`)는 계속 표준 라이브러리만 씁니다.
+- 채보 모델은 플러그인에 들어 있지 않고 자동으로 받지 않습니다. [설치 안내](skills/fix-transcription/reference/transcribers.md)에 따라
+  동의를 받고 설치하면 uv가 `https://pypi.org`, `https://download.pytorch.org`와 GitHub(Python)에서, muScriptor가 `https://huggingface.co`에서 받습니다.
 - 위 파일과 빌드된 렌더러, 악기 카탈로그는 `~/.notewright`(`NOTEWRIGHT_HOME`)에 저장합니다. 렌더 결과는 스펙 폴더의 `out/`에 씁니다.
 - `instruments scan`은 사용자가 지정한 폴더만 읽습니다. `render --pdf`는 설치된 MuseScore를 실행합니다.
 
