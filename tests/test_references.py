@@ -96,6 +96,17 @@ class Library(unittest.TestCase):
         self.refs("resume", 2)
         self.assertEqual(len(self.refs("items")["items"]), 1)
 
+    def test_all_ignores_the_limits(self):
+        for n in range(25):
+            song = self.refs("add", f"Song {n}", "--tags", "ambient")["songs"][0]["id"]
+            for part in ("intro", "outro"):
+                item = self.refs("observe", song, part, "--via", "heard", "--at", "4s", "--idea", f"{part} {n}")["item"]
+        self.refs("review", item, "reject")
+        self.assertEqual(len(self.refs("ideas", "ambient")["ideas"]), 4)
+        self.assertEqual(len(self.refs("ideas", "ambient", "--limit", 20)["ideas"]), 20)
+        self.assertEqual(len(self.refs("ideas", "ambient", "--all")["ideas"]), 49)
+        self.assertFalse(self.refs("ideas", "rock", "--all")["ideas"])
+
     def test_history_and_feedback(self):
         self.refs("log", "x", "--version", "v1", "--brief", "ambient", "--applied", "theme", "--output", "x.wav")
         key = self.refs("feedback", 1, "dislike", "too long", "--at", "1:00")["item"]

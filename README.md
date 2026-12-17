@@ -148,6 +148,7 @@ python notewright.py refs ideas "잔잔한 피아노 곡" --project "산책" --t
 ```
 
 등록할 때 곡 ID가 발급됩니다. 평가는 곡 안의 항목 ID, 결과물에 대한 반응은 작업 ID에 연결합니다.
+`refs ideas`는 기본 4개(`--limit` 최대 20개)를 가져오고, `--all`을 붙이면 개수 제한 없이 맞는 기록을 모두 가져옵니다.
 `refs ideas ... --off`로 이번 작업의 취향 조회를 끕니다. `refs history "산책"`에서 적용한 항목과 구간을 확인합니다.
 `setup`, `check`, `render`의 `--technical` 옵션은 예전 작법 조언과 평가를 생략합니다.
 기존 명령과 `taste show`로 이전 진단과 평가 로그를 따로 볼 수 있습니다.

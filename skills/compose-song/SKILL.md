@@ -11,6 +11,7 @@ description: Compose, arrange, mix or render a song, melody, BGM, loop or score 
 1. **방향 잡기**. 이번 요청의 느낌, 용도, 길이, 악기와 출력 형식을 파악한다. `setup --technical`로 실행 환경을 확인한다.
    사용자가 새 참고곡을 주면 [레퍼런스 등록 절차](../reference-library/SKILL.md)를 따른다.
    `refs ideas "이번 요청" --project "작업명" --tags "관련 장르 악기 용도"`로 짧은 사례를 가져온다.
+   기본은 4개다. 더 넓게 봐야 하거나 사용자가 많이 참고하라고 하면 `--all`로 개수 제한 없이 모두 가져와 맞는 것을 고른다.
    사용자가 취향 반영을 끄면 `--off`를 쓰고 이전 기록을 읽지 않는다.
 2. **스케치**. 현재 요청을 우선한다. 프로젝트 평가, 맥락에 맞는 확인된 취향, 곡에서 발견한 기법 순으로 살펴본다.
    like와 dislike의 방향, 사용자의 원문과 맥락을 확인한다. suggestion은 선택지다. 상충하거나 어울리지 않으면 건너뛴다.

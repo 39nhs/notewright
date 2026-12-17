@@ -36,6 +36,7 @@ macOS와 Linux에서는 python3을 쓴다. 아래 예시는 `refs`부터 표시�
 - `refs review 3 like --quote "반주가 비는 게 좋아" --tags "피아노 발라드"`로 평가를 확인하거나 수정한다.
   비선호는 dislike, 판단 보류는 hold, 틀린 추정은 reject다. 한 프로젝트에만 해당하면 `--project "작업명"`을 쓴다.
 - `refs ideas "작곡 요청" --tags "피아노 발라드" --project "작업명"`으로 관련 기록만 고른다. 적용은 [작곡 스킬](../compose-song/SKILL.md)을 따른다.
+  기본은 곡마다 하나씩 4개이고 `--limit`은 20개까지다. `--all`은 두 제한을 모두 무시하고 맞는 기록을 전부 가져온다.
 - `refs history "작업명"`에서 작업 ID를 확인한 뒤 `refs feedback 2 dislike "후반이 너무 길어" --at "1:00–"`처럼 남긴다.
   기본 범위는 그 프로젝트다. 사용자가 다른 곡에도 해당한다고 한 경우에만 `--shared --tags "맥락"`을 쓴다.
 - 사용자가 삭제를 요청하면 대상과 ID를 대조하고 `refs remove song 1`, `refs remove item 3` 또는 `refs remove run 2`를 사용한다.
