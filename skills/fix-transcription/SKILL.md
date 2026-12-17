@@ -28,6 +28,9 @@ user's own computer, tell the user the command (`python3 -m pip install numpy sc
 disposable sandbox (claude.ai chat, Cowork, a cloud session), install them yourself. Input audio is WAV: convert mp3/ogg with
 whatever the computer already has (ffmpeg, a DAW export) - ask before installing a converter.
 
+Transcription models (Transkun for piano, muScriptor `small` for several instruments) are optional. Use one only when needed,
+for example as a reference for chords you cannot tell apart. Setup: [reference/transcribers.md](reference/transcribers.md).
+
 The song folder holds `original.wav`, the transcription `.mid` and `song.json` (`bpm`, `num`, `t0`, `shift`, optional `swing`,
 `pickup_beats`, `mid`). A bar is `num * 4` **cells** (16 in 4/4); bars count from 1, cells from 0. Levels are dB of a single
 pitch and compare only within one song.
